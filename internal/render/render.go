@@ -26,13 +26,15 @@ func Table(w io.Writer, rec *model.Recommendation, showWhy bool) {
 		fmt.Fprintf(w, "→ %s is your best bet here.\n\n", best.Network.SSID)
 	}
 
+	const ssidW = 20
 	for _, r := range rec.Networks {
 		marker := "  "
 		if r.Network.Current {
-			marker = "* "
+			marker = "▸ "
 		}
-		fmt.Fprintf(w, "%s%-14s %s %3d%%  %-6s %-9s  score %d\n",
-			marker, r.Network.SSID, bars(r.Network.SignalPct()), r.Network.SignalPct(),
+		fmt.Fprintf(w, "%s%-*s  %s %3d%%  %-6s %-4s  score %3d\n",
+			marker, ssidW, truncate(r.Network.SSID, ssidW),
+			bars(r.Network.SignalPct()), r.Network.SignalPct(),
 			bandLabel(r.Network.Band), phyLabel(r.Network.PHYMode), r.Score.Value)
 		if showWhy {
 			for _, reason := range r.Score.Reasons {
@@ -40,6 +42,19 @@ func Table(w io.Writer, rec *model.Recommendation, showWhy bool) {
 			}
 		}
 	}
+}
+
+// truncate shortens s to at most n runes, using a trailing ellipsis. Width is
+// counted in runes so multibyte SSIDs do not break column alignment.
+func truncate(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	if n <= 1 {
+		return string(r[:n])
+	}
+	return string(r[:n-1]) + "…"
 }
 
 // JSON prints the recommendation as machine-readable output.

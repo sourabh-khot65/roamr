@@ -37,6 +37,20 @@ destination: default
 	}
 }
 
+func TestParsePreferredNetworks(t *testing.T) {
+	const out = "Preferred networks on en0:\n\tHomeWiFi\n\tOffice-Guest\n\tCafe WiFi\n"
+	got := parsePreferredNetworks(out)
+	want := []string{"HomeWiFi", "Office-Guest", "Cafe WiFi"}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("got[%d]=%q, want %q", i, got[i], want[i])
+		}
+	}
+}
+
 func TestParseWifiDevice(t *testing.T) {
 	const out = `Hardware Port: Ethernet
 Device: en1

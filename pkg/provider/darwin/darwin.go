@@ -68,22 +68,28 @@ func (p *Provider) Scan(ctx context.Context) ([]model.Network, error) {
 	return out, nil
 }
 
+// KnownNetworks reads the authoritative preferred-networks list from
+// networksetup. macwifi's per-network Saved flag proved unreliable (it marked
+// transient hotspots as saved), so we do not trust it.
 func (p *Provider) KnownNetworks(ctx context.Context) ([]model.SavedNetwork, error) {
-	nets, err := p.rawScan(ctx)
+	dev, err := wifiDevice(ctx)
 	if err != nil {
 		return nil, err
 	}
-	seen := map[string]bool{}
-	var out []model.SavedNetwork
-	for _, n := range nets {
-		if n.Saved && !seen[n.SSID] {
-			seen[n.SSID] = true
-			out = append(out, model.SavedNetwork{SSID: n.SSID})
-		}
+	out, err := exec.CommandContext(ctx, "networksetup", "-listpreferredwirelessnetworks", dev).Output()
+	if err != nil {
+		return nil, err
 	}
-	return out, nil
+	var res []model.SavedNetwork
+	for _, ssid := range parsePreferredNetworks(string(out)) {
+		res = append(res, model.SavedNetwork{SSID: ssid})
+	}
+	return res, nil
 }
 
+// Current returns the connected network (from macwifi's Current flag — the only
+// Location-permitted source on modern macOS), enriched with live gateway
+// latency/jitter.
 func (p *Provider) Current(ctx context.Context) (*model.Network, error) {
 	nets, err := p.rawScan(ctx)
 	if err != nil {
@@ -129,12 +135,16 @@ func (p *Provider) Capabilities() model.Capabilities {
 	}
 }
 
+// toModel maps a macwifi network to roamr's model. Saved is left unset — it
+// comes from networksetup (KnownNetworks), which is authoritative. Current uses
+// macwifi's flag, the only Location-permitted source on modern macOS (the
+// networksetup/ipconfig equivalents are broken or redacted on Sonoma+).
 func toModel(n macwifi.Network) model.Network {
 	return model.Network{
 		SSID: n.SSID, BSSID: n.BSSID, RSSI: n.RSSI,
 		Band: toBand(n.ChannelBand), Channel: n.Channel,
 		PHYMode: n.PHYMode, Security: n.Security.String(),
-		Saved: n.Saved, Current: n.Current,
+		Current: n.Current,
 	}
 }
 
@@ -158,6 +168,24 @@ func defaultGateway(ctx context.Context) (string, error) {
 		return "", err
 	}
 	return parseGateway(string(out))
+}
+
+// parsePreferredNetworks extracts SSIDs from `networksetup
+// -listpreferredwirelessnetworks`, whose output is a header line followed by
+// one tab-indented SSID per line.
+func parsePreferredNetworks(out string) []string {
+	var names []string
+	sc := bufio.NewScanner(strings.NewReader(out))
+	for sc.Scan() {
+		line := sc.Text()
+		if !strings.HasPrefix(line, "\t") {
+			continue // skip the "Preferred networks on enX:" header
+		}
+		if ssid := strings.TrimSpace(line); ssid != "" {
+			names = append(names, ssid)
+		}
+	}
+	return names
 }
 
 func parseGateway(out string) (string, error) {
