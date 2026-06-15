@@ -1,55 +1,231 @@
 // Package darwin implements the NetworkProvider for macOS.
 //
-// IMPLEMENTATION NOTE (see docs/adr/0002-macos-scanning-via-macwifi.md):
-// macOS 14.4+ removed the `airport` tool and redacts BSSIDs from `wdutil`.
-// Real scan data requires a Developer-ID-signed, notarized helper with
-// Location Services permission. The plan for v1 is to depend on the
-// github.com/jaisonerick/macwifi library, which embeds its own signed helper,
-// so we need no Apple Developer account of our own to *function*.
+// macOS 14.4+ removed the `airport` tool and redacts BSSIDs from `wdutil`, so
+// real scan data requires a Developer-ID-signed, notarized CoreWLAN helper with
+// Location Services permission. We get this via github.com/jaisonerick/macwifi,
+// which embeds its own signed helper — so roamr needs no Apple Developer account
+// of its own to function. See docs/adr/0002-macos-scanning-via-macwifi.md.
 //
-// This file is a compiling stub: methods return ErrUnsupported until the
-// macwifi wiring lands. That keeps the tree buildable before the dependency
-// is added.
+// Live latency/jitter for the current network come from pinging the default
+// gateway (`route` + `ping`), which is non-disruptive.
+
+//go:build darwin
+
 package darwin
 
 import (
+	"bufio"
 	"context"
-	"errors"
+	"fmt"
+	"os/exec"
+	"strconv"
+	"strings"
+	"sync"
 
+	"github.com/jaisonerick/macwifi"
 	"github.com/nonstopio/roamr/pkg/model"
 )
 
-var errTODO = errors.New("macOS provider not yet implemented (see ADR-0002)")
-
-type Provider struct{}
+type Provider struct {
+	mu      sync.Mutex
+	scan    []macwifi.Network
+	scanned bool
+}
 
 func New() *Provider { return &Provider{} }
 
+// rawScan caches the scan for the lifetime of this provider (one CLI run) so we
+// only spawn the signed helper / trigger the Location prompt once per command.
+func (p *Provider) rawScan(ctx context.Context) ([]macwifi.Network, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.scanned {
+		return p.scan, nil
+	}
+	nets, err := macwifi.Scan(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("scan failed (is Location permission granted?): %w", err)
+	}
+	p.scan, p.scanned = nets, true
+	return nets, nil
+}
+
 func (p *Provider) Scan(ctx context.Context) ([]model.Network, error) {
-	return nil, errTODO
+	nets, err := p.rawScan(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.Network, 0, len(nets))
+	for _, n := range nets {
+		// macwifi includes saved-but-out-of-range networks (preferred list)
+		// with no BSSID and zero signal. Those are not physically reachable
+		// here, so they must not enter the ranking.
+		if n.BSSID == "" {
+			continue
+		}
+		out = append(out, toModel(n))
+	}
+	return out, nil
 }
 
 func (p *Provider) KnownNetworks(ctx context.Context) ([]model.SavedNetwork, error) {
-	return nil, errTODO
+	nets, err := p.rawScan(ctx)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	var out []model.SavedNetwork
+	for _, n := range nets {
+		if n.Saved && !seen[n.SSID] {
+			seen[n.SSID] = true
+			out = append(out, model.SavedNetwork{SSID: n.SSID})
+		}
+	}
+	return out, nil
 }
 
 func (p *Provider) Current(ctx context.Context) (*model.Network, error) {
-	return nil, errTODO
+	nets, err := p.rawScan(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, n := range nets {
+		if !n.Current {
+			continue
+		}
+		cur := toModel(n)
+		if gw, err := defaultGateway(ctx); err == nil && gw != "" {
+			if avg, jitter, err := pingStats(ctx, gw); err == nil {
+				cur.LatencyMS, cur.JitterMS = avg, jitter
+			}
+		}
+		return &cur, nil
+	}
+	return nil, nil // not connected
 }
 
 func (p *Provider) Connect(ctx context.Context, ssid string) error {
-	return errTODO
+	dev, err := wifiDevice(ctx)
+	if err != nil {
+		return err
+	}
+	args := []string{"-setairportnetwork", dev, ssid}
+	if pw, err := macwifi.Password(ctx, ssid); err == nil && pw != "" {
+		args = append(args, pw)
+	}
+	if out, err := exec.CommandContext(ctx, "networksetup", args...).CombinedOutput(); err != nil {
+		return fmt.Errorf("networksetup: %s: %w", strings.TrimSpace(string(out)), err)
+	}
+	return nil
 }
 
 func (p *Provider) Capabilities() model.Capabilities {
 	return model.Capabilities{
-		Scan:            true,
-		KnownNetworks:   true,
-		CurrentLink:     true,
-		Connect:         true,
-		ChannelUtil:     true,
-		PHYMode:         true,
-		NeedsPermission: true, // Location Services
-		Notes:           "macOS needs Location permission; uses a signed helper (macwifi) to read BSSIDs.",
+		Scan: true, KnownNetworks: true, CurrentLink: true, Connect: true,
+		ChannelUtil: true,
+		PHYMode:     false, // macwifi v1.0.0 does not report PHY mode
+		NeedsPermission: true,
+		Notes:           "macOS needs Location permission; BSSIDs read via signed helper (macwifi).",
 	}
+}
+
+func toModel(n macwifi.Network) model.Network {
+	return model.Network{
+		SSID: n.SSID, BSSID: n.BSSID, RSSI: n.RSSI,
+		Band: toBand(n.ChannelBand), Channel: n.Channel,
+		PHYMode: n.PHYMode, Security: n.Security.String(),
+		Saved: n.Saved, Current: n.Current,
+	}
+}
+
+func toBand(b macwifi.Band) model.Band {
+	switch b {
+	case macwifi.Band24GHz:
+		return model.Band24
+	case macwifi.Band5GHz:
+		return model.Band5
+	case macwifi.Band6GHz:
+		return model.Band6
+	default:
+		return model.BandUnknown
+	}
+}
+
+// defaultGateway returns the IPv4 default gateway via `route -n get default`.
+func defaultGateway(ctx context.Context) (string, error) {
+	out, err := exec.CommandContext(ctx, "route", "-n", "get", "default").Output()
+	if err != nil {
+		return "", err
+	}
+	return parseGateway(string(out))
+}
+
+func parseGateway(out string) (string, error) {
+	sc := bufio.NewScanner(strings.NewReader(out))
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if strings.HasPrefix(line, "gateway:") {
+			return strings.TrimSpace(strings.TrimPrefix(line, "gateway:")), nil
+		}
+	}
+	return "", fmt.Errorf("no default gateway found")
+}
+
+// pingStats sends 5 ICMP echoes and parses the round-trip summary line:
+//
+//	round-trip min/avg/max/stddev = 11.1/12.4/14.2/1.0 ms
+//
+// returning avg (latency) and stddev (jitter) in milliseconds.
+func pingStats(ctx context.Context, host string) (avg, jitter float64, err error) {
+	out, err := exec.CommandContext(ctx, "ping", "-c", "5", "-t", "5", host).Output()
+	if err != nil {
+		return 0, 0, err
+	}
+	return parsePing(string(out))
+}
+
+func parsePing(out string) (avg, jitter float64, err error) {
+	for _, line := range strings.Split(out, "\n") {
+		if !strings.Contains(line, "min/avg/max") {
+			continue
+		}
+		eq := strings.Index(line, "=")
+		if eq < 0 {
+			break
+		}
+		fields := strings.Fields(strings.TrimSpace(line[eq+1:])) // "11.1/12.4/14.2/1.0 ms"
+		if len(fields) == 0 {
+			break
+		}
+		parts := strings.Split(fields[0], "/")
+		if len(parts) < 4 {
+			break
+		}
+		avg, _ = strconv.ParseFloat(parts[1], 64)
+		jitter, _ = strconv.ParseFloat(parts[3], 64)
+		return avg, jitter, nil
+	}
+	return 0, 0, fmt.Errorf("could not parse ping output")
+}
+
+// wifiDevice finds the BSD device name (e.g. en0) of the Wi-Fi hardware port.
+func wifiDevice(ctx context.Context) (string, error) {
+	out, err := exec.CommandContext(ctx, "networksetup", "-listallhardwareports").Output()
+	if err != nil {
+		return "", err
+	}
+	return parseWifiDevice(string(out))
+}
+
+func parseWifiDevice(out string) (string, error) {
+	lines := strings.Split(out, "\n")
+	for i, line := range lines {
+		if strings.Contains(line, "Hardware Port: Wi-Fi") && i+1 < len(lines) {
+			dev := strings.TrimSpace(strings.TrimPrefix(lines[i+1], "Device:"))
+			if dev != "" {
+				return dev, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("no Wi-Fi device found")
 }
