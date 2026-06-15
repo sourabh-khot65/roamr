@@ -1,0 +1,38 @@
+# GoReleaser config — cross-compiles roamr for all three platforms and (later)
+# publishes to GitHub Releases + a Homebrew tap + a Scoop bucket.
+# Validate with:  goreleaser check
+version: 2
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: roamr
+    main: ./cmd/roamr
+    binary: roamr
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, windows, linux]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -s -w -X main.version={{.Version}}
+
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+
+checksum:
+  name_template: "checksums.txt"
+
+# Distribution channels are wired up at first tagged release; left commented so
+# `goreleaser check` passes before the tap/bucket repos exist.
+# brews:
+#   - repository: { owner: nonstopio, name: homebrew-tap }
+# scoops:
+#   - repository: { owner: nonstopio, name: scoop-bucket }
+
+release:
+  draft: true
