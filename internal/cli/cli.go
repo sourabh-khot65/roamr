@@ -26,6 +26,7 @@ Usage:
   roamr current            diagnose the network you're on now
   roamr list               list known networks and their scores
   roamr watch              sample continuously; suggest switches only when durable
+  roamr speedtest          measure real download speed of the current network
   roamr connect <ssid>     switch to a network
 
 Flags:
@@ -48,6 +49,8 @@ func Run(args []string) int {
 			return cmdList(args[1:])
 		case "watch":
 			return cmdWatch(args[1:])
+		case "speedtest", "speed":
+			return cmdSpeedtest(args[1:])
 		case "connect":
 			return cmdConnect(args[1:])
 		}

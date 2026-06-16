@@ -42,6 +42,7 @@ is built to catch.
 | `roamr current` | diagnose the network you're on (incl. latency/jitter) |
 | `roamr list` | list known networks and their scores |
 | `roamr watch` | sample continuously; suggest a switch only when one is *durably* better |
+| `roamr speedtest` | measure real download throughput of the network you're on |
 | `roamr connect <ssid>` | switch to a network |
 
 Flags: `--why` (explain scores), `--json` (machine-readable), `--demo` (no hardware),
