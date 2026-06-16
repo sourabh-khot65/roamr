@@ -30,9 +30,30 @@ type Provider struct {
 	mu      sync.Mutex
 	scan    []macwifi.Network
 	scanned bool
+	dev     string
+	devErr  error
+	devDone bool
 }
 
 func New() *Provider { return &Provider{} }
+
+// device returns the Wi-Fi BSD device name (e.g. en0), cached for the lifetime
+// of this provider so a single command does not re-run networksetup repeatedly.
+func (p *Provider) device(ctx context.Context) (string, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.devDone {
+		return p.dev, p.devErr
+	}
+	out, err := exec.CommandContext(ctx, "networksetup", "-listallhardwareports").Output()
+	if err != nil {
+		p.devErr = err
+	} else {
+		p.dev, p.devErr = parseWifiDevice(string(out))
+	}
+	p.devDone = true
+	return p.dev, p.devErr
+}
 
 // rawScan caches the scan for the lifetime of this provider (one CLI run) so we
 // only spawn the signed helper / trigger the Location prompt once per command.
@@ -72,7 +93,7 @@ func (p *Provider) Scan(ctx context.Context) ([]model.Network, error) {
 // networksetup. macwifi's per-network Saved flag proved unreliable (it marked
 // transient hotspots as saved), so we do not trust it.
 func (p *Provider) KnownNetworks(ctx context.Context) ([]model.SavedNetwork, error) {
-	dev, err := wifiDevice(ctx)
+	dev, err := p.device(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +121,7 @@ func (p *Provider) Current(ctx context.Context) (*model.Network, error) {
 			continue
 		}
 		cur := toModel(n)
-		if gw := wifiGateway(ctx); gw != "" {
+		if gw := p.gateway(ctx); gw != "" {
 			if avg, jitter, err := pingStats(ctx, gw); err == nil {
 				cur.LatencyMS, cur.JitterMS = avg, jitter
 			}
@@ -111,15 +132,18 @@ func (p *Provider) Current(ctx context.Context) (*model.Network, error) {
 }
 
 func (p *Provider) Connect(ctx context.Context, ssid string) error {
-	dev, err := wifiDevice(ctx)
+	// Reject an SSID that could be misread as a networksetup flag.
+	if strings.HasPrefix(ssid, "-") {
+		return fmt.Errorf("refusing SSID that starts with '-': %q", ssid)
+	}
+	dev, err := p.device(ctx)
 	if err != nil {
 		return err
 	}
-	args := []string{"-setairportnetwork", dev, ssid}
-	if pw, err := macwifi.Password(ctx, ssid); err == nil && pw != "" {
-		args = append(args, pw)
-	}
-	if out, err := exec.CommandContext(ctx, "networksetup", args...).CombinedOutput(); err != nil {
+	// Deliberately do NOT pass the password on the command line — argv is
+	// readable by other local processes (ps). For a network already in the
+	// preferred list, macOS connects using the stored Keychain credential.
+	if out, err := exec.CommandContext(ctx, "networksetup", "-setairportnetwork", dev, ssid).CombinedOutput(); err != nil {
 		return fmt.Errorf("networksetup: %s: %w", strings.TrimSpace(string(out)), err)
 	}
 	return nil
@@ -128,8 +152,8 @@ func (p *Provider) Connect(ctx context.Context, ssid string) error {
 func (p *Provider) Capabilities() model.Capabilities {
 	return model.Capabilities{
 		Scan: true, KnownNetworks: true, CurrentLink: true, Connect: true,
-		ChannelUtil: true,
-		PHYMode:     false, // macwifi v1.0.0 does not report PHY mode
+		ChannelUtil:     true,
+		PHYMode:         false, // macwifi v1.0.0 does not report PHY mode
 		NeedsPermission: true,
 		Notes:           "macOS needs Location permission; BSSIDs read via signed helper (macwifi).",
 	}
@@ -161,14 +185,14 @@ func toBand(b macwifi.Band) model.Band {
 	}
 }
 
-// wifiGateway returns the IP to ping for link-quality: the Wi-Fi interface's own
+// gateway returns the IP to ping for link-quality: the Wi-Fi interface's own
 // DHCP router. We query that interface directly (`ipconfig getoption <dev>
 // router`) rather than the system default route, because a VPN (utun*) often
 // owns the default route and has no pingable gateway IP — and because the local
 // router hop is what actually reflects WiFi quality. Falls back to the default
 // route's gateway if the interface has none.
-func wifiGateway(ctx context.Context) string {
-	if dev, err := wifiDevice(ctx); err == nil {
+func (p *Provider) gateway(ctx context.Context) string {
+	if dev, err := p.device(ctx); err == nil {
 		if out, err := exec.CommandContext(ctx, "ipconfig", "getoption", dev, "router").Output(); err == nil {
 			if gw := strings.TrimSpace(string(out)); gw != "" {
 				return gw
@@ -194,7 +218,9 @@ func parsePreferredNetworks(out string) []string {
 		if !strings.HasPrefix(line, "\t") {
 			continue // skip the "Preferred networks on enX:" header
 		}
-		if ssid := strings.TrimSpace(line); ssid != "" {
+		// Strip only the single leading tab indent; preserve any spaces that
+		// are genuinely part of the SSID.
+		if ssid := strings.TrimRight(strings.TrimPrefix(line, "\t"), "\r"); ssid != "" {
 			names = append(names, ssid)
 		}
 	}
@@ -218,10 +244,10 @@ func parseGateway(out string) (string, error) {
 //
 // returning avg (latency) and stddev (jitter) in milliseconds.
 func pingStats(ctx context.Context, host string) (avg, jitter float64, err error) {
-	out, err := exec.CommandContext(ctx, "ping", "-c", "5", "-t", "5", host).Output()
-	if err != nil {
-		return 0, 0, err
-	}
+	// Ignore ping's exit status: it returns non-zero when ANY packet is lost,
+	// but the round-trip summary line is still printed and usable. Occasional
+	// loss on real Wi-Fi should not throw away a valid latency reading.
+	out, _ := exec.CommandContext(ctx, "ping", "-c", "5", "-t", "5", host).Output()
 	return parsePing(string(out))
 }
 
@@ -247,15 +273,6 @@ func parsePing(out string) (avg, jitter float64, err error) {
 		return avg, jitter, nil
 	}
 	return 0, 0, fmt.Errorf("could not parse ping output")
-}
-
-// wifiDevice finds the BSD device name (e.g. en0) of the Wi-Fi hardware port.
-func wifiDevice(ctx context.Context) (string, error) {
-	out, err := exec.CommandContext(ctx, "networksetup", "-listallhardwareports").Output()
-	if err != nil {
-		return "", err
-	}
-	return parseWifiDevice(string(out))
 }
 
 func parseWifiDevice(out string) (string, error) {

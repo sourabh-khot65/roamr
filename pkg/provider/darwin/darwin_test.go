@@ -25,6 +25,18 @@ func TestParsePingNoSummary(t *testing.T) {
 	}
 }
 
+// Even with packet loss, ping still prints a usable summary line; we must parse
+// it (pingStats deliberately ignores ping's non-zero exit on loss).
+func TestParsePingWithPacketLoss(t *testing.T) {
+	const out = `--- 192.168.0.1 ping statistics ---
+5 packets transmitted, 3 packets received, 40.0% packet loss
+round-trip min/avg/max/stddev = 8.0/10.5/15.0/2.4 ms`
+	avg, jitter, err := parsePing(out)
+	if err != nil || avg != 10.5 || jitter != 2.4 {
+		t.Fatalf("got avg=%v jitter=%v err=%v; want 10.5 / 2.4 / nil", avg, jitter, err)
+	}
+}
+
 func TestParseGateway(t *testing.T) {
 	const out = `   route to: default
 destination: default

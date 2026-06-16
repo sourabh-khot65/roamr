@@ -15,13 +15,16 @@ type Provider struct{}
 func New() *Provider { return &Provider{} }
 
 func (p *Provider) Scan(ctx context.Context) ([]model.Network, error) {
+	// Saved/Current are intentionally NOT set here — the engine derives Saved
+	// from KnownNetworks, mirroring real providers, so the test exercises that
+	// path rather than trusting hardcoded flags.
 	return []model.Network{
-		{SSID: "Office-5G", BSSID: "a0:11:22:33:44:01", RSSI: -52, Band: model.Band5, Channel: 44, PHYMode: "802.11ax", Security: "WPA2", Saved: true, Current: true},
-		{SSID: "Office-Guest", BSSID: "a0:11:22:33:44:02", RSSI: -63, Band: model.Band5, Channel: 149, PHYMode: "802.11ac", Security: "WPA2", Saved: true},
-		{SSID: "Office-2G", BSSID: "a0:11:22:33:44:03", RSSI: -48, Band: model.Band24, Channel: 6, PHYMode: "802.11n", Security: "WPA2", Saved: true},
+		{SSID: "Office-5G", BSSID: "a0:11:22:33:44:01", RSSI: -52, Band: model.Band5, Channel: 44, PHYMode: "802.11ax", Security: "WPA2", Current: true},
+		{SSID: "Office-Guest", BSSID: "a0:11:22:33:44:02", RSSI: -63, Band: model.Band5, Channel: 149, PHYMode: "802.11ac", Security: "WPA2"},
+		{SSID: "Office-2G", BSSID: "a0:11:22:33:44:03", RSSI: -48, Band: model.Band24, Channel: 6, PHYMode: "802.11n", Security: "WPA2"},
 		{SSID: "Neighbor-2G", BSSID: "b0:55:66:77:88:01", RSSI: -70, Band: model.Band24, Channel: 6, PHYMode: "802.11n", Security: "WPA2"},
 		{SSID: "Cafe-2G", BSSID: "b0:55:66:77:88:02", RSSI: -75, Band: model.Band24, Channel: 6, PHYMode: "802.11n", Security: "Open"},
-		{SSID: "Office-Backup", BSSID: "a0:11:22:33:44:04", RSSI: -82, Band: model.Band5, Channel: 36, PHYMode: "802.11ac", Security: "WPA2", Saved: true},
+		{SSID: "Office-Backup", BSSID: "a0:11:22:33:44:04", RSSI: -82, Band: model.Band5, Channel: 36, PHYMode: "802.11ac", Security: "WPA2"},
 	}, nil
 }
 

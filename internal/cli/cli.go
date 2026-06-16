@@ -7,14 +7,17 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"io"
 	"os"
+	"time"
 
 	"github.com/nonstopio/roamr/internal/render"
 	"github.com/nonstopio/roamr/pkg/engine"
 	"github.com/nonstopio/roamr/pkg/provider"
 	"github.com/nonstopio/roamr/pkg/provider/mock"
 )
+
+// cmdTimeout bounds every command so a wedged OS WiFi call cannot hang roamr.
+const cmdTimeout = 15 * time.Second
 
 const usage = `roamr — find the best WiFi network for where you are
 
@@ -71,7 +74,9 @@ func pick(demo bool) provider.NetworkProvider {
 
 func cmdRecommend(args []string) int {
 	f, _ := parseCommon("roamr", args)
-	rec, err := engine.Recommend(context.Background(), pick(f.demo))
+	ctx, cancel := context.WithTimeout(context.Background(), cmdTimeout)
+	defer cancel()
+	rec, err := engine.Recommend(ctx, pick(f.demo))
 	if err != nil {
 		return fail(err)
 	}
@@ -90,7 +95,9 @@ func cmdList(args []string) int {
 
 func cmdCurrent(args []string) int {
 	f, _ := parseCommon("roamr current", args)
-	cur, err := pick(f.demo).Current(context.Background())
+	ctx, cancel := context.WithTimeout(context.Background(), cmdTimeout)
+	defer cancel()
+	cur, err := pick(f.demo).Current(ctx)
 	if err != nil {
 		return fail(err)
 	}
@@ -109,7 +116,9 @@ func cmdConnect(args []string) int {
 		fmt.Fprintln(os.Stderr, "usage: roamr connect <ssid>")
 		return 2
 	}
-	if err := pick(f.demo).Connect(context.Background(), rest[0]); err != nil {
+	ctx, cancel := context.WithTimeout(context.Background(), cmdTimeout)
+	defer cancel()
+	if err := pick(f.demo).Connect(ctx, rest[0]); err != nil {
 		return fail(err)
 	}
 	fmt.Printf("Connecting to %s…\n", rest[0])
@@ -117,6 +126,6 @@ func cmdConnect(args []string) int {
 }
 
 func fail(err error) int {
-	fmt.Fprintln(io.Writer(os.Stderr), "roamr:", err)
+	fmt.Fprintln(os.Stderr, "roamr:", err)
 	return 1
 }

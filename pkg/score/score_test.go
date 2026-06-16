@@ -33,6 +33,22 @@ func TestScoreInRange(t *testing.T) {
 	}
 }
 
+// Congestion must only count when the channel is known. Two networks differing
+// only in CoChannelAPs but with an unknown channel (0) must score identically.
+func TestCongestionIgnoredWhenChannelUnknown(t *testing.T) {
+	a := model.Network{RSSI: -55, Band: model.Band5, Channel: 0, CoChannelAPs: 9}
+	b := model.Network{RSSI: -55, Band: model.Band5, Channel: 0, CoChannelAPs: 0}
+	if Score(a, fullCaps).Value != Score(b, fullCaps).Value {
+		t.Fatal("congestion should be ignored when channel is unknown")
+	}
+	// With a known channel, congestion must matter.
+	c := model.Network{RSSI: -55, Band: model.Band5, Channel: 36, CoChannelAPs: 9}
+	d := model.Network{RSSI: -55, Band: model.Band5, Channel: 36, CoChannelAPs: 0}
+	if Score(c, fullCaps).Value >= Score(d, fullCaps).Value {
+		t.Fatal("a congested known channel should score lower than a clear one")
+	}
+}
+
 // A provider that cannot supply a signal must not crash or skew the score.
 func TestDegradesWhenCapabilityMissing(t *testing.T) {
 	n := model.Network{RSSI: -55, Band: model.Band5, PHYMode: "802.11ax", CoChannelAPs: 3}

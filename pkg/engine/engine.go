@@ -38,6 +38,7 @@ func Recommend(ctx context.Context, p provider.NetworkProvider) (*model.Recommen
 		if !savedSet[n.SSID] {
 			continue // only rank networks we can actually join
 		}
+		n.Saved = true // it's in savedSet; make the ranked entry self-describing
 		// other APs on the same channel = congestion proxy
 		n.CoChannelAPs = congestion[n.Channel] - 1
 		// fold live metrics into the entry for the network we are on

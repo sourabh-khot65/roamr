@@ -1,10 +1,12 @@
 // Package linux implements the NetworkProvider for Linux.
 //
 // Planned approach (compiling stub for now):
-//   Scan          -> `nmcli -t -f SSID,BSSID,SIGNAL,FREQ,SECURITY dev wifi list`
-//   KnownNetworks -> `nmcli -t -f NAME con show`
-//   Current       -> `nmcli -t -f ACTIVE,SSID dev wifi` + ping to the gateway
-//   Connect       -> `nmcli con up id <ssid>`
+//
+//	Scan          -> `nmcli -t -f SSID,BSSID,SIGNAL,FREQ,SECURITY dev wifi list`
+//	KnownNetworks -> `nmcli -t -f NAME con show`
+//	Current       -> `nmcli -t -f ACTIVE,SSID dev wifi` + ping to the gateway
+//	Connect       -> `nmcli con up id <ssid>`
+//
 // Fallback for non-NetworkManager systems: `iw` / wpa_supplicant
 // (see github.com/theojulienne/go-wireless).
 package linux

@@ -48,8 +48,9 @@ func Score(n model.Network, caps model.Capabilities) model.Score {
 		reasons = append(reasons, model.Reason{Signal: "band", Text: "2.4 GHz — slower, more interference"})
 	}
 
-	// 3. Channel congestion (only if the platform can measure it).
-	if caps.ChannelUtil {
+	// 3. Channel congestion (only if the platform can measure it AND we know
+	// the channel — an unknown channel (0) yields a meaningless co-channel count).
+	if caps.ChannelUtil && n.Channel > 0 {
 		switch {
 		case n.CoChannelAPs >= 4:
 			add(weights.congestion, 0.2)

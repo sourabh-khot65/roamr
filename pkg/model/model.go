@@ -19,7 +19,7 @@ const (
 type Network struct {
 	SSID     string
 	BSSID    string
-	RSSI     int  // signal in dBm (e.g. -55); 0 if unknown
+	RSSI     int // signal in dBm (e.g. -55); 0 if unknown
 	Band     Band
 	Channel  int
 	PHYMode  string // e.g. "802.11ax"; "" if unknown

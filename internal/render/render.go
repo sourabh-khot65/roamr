@@ -67,6 +67,12 @@ func JSON(w io.Writer, rec *model.Recommendation) error {
 func bars(pct int) string {
 	const n = 5
 	filled := (pct*n + 50) / 100
+	if filled < 0 {
+		filled = 0
+	}
+	if filled > n {
+		filled = n
+	}
 	return strings.Repeat("▀", filled) + strings.Repeat("▁", n-filled)
 }
 

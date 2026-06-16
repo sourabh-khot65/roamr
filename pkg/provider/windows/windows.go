@@ -1,10 +1,12 @@
 // Package windows implements the NetworkProvider for Windows.
 //
 // Planned approach (compiling stub for now):
-//   Scan          -> `netsh wlan show networks mode=bssid`
-//   KnownNetworks -> `netsh wlan show profiles`
-//   Current       -> `netsh wlan show interfaces` + ping to the gateway
-//   Connect       -> `netsh wlan connect name=<ssid>`
+//
+//	Scan          -> `netsh wlan show networks mode=bssid`
+//	KnownNetworks -> `netsh wlan show profiles`
+//	Current       -> `netsh wlan show interfaces` + ping to the gateway
+//	Connect       -> `netsh wlan connect name=<ssid>`
+//
 // Parsing is locale-sensitive; tests should run against fixtures in testdata/.
 package windows
 
