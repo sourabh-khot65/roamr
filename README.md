@@ -41,9 +41,16 @@ is built to catch.
 | `roamr` | recommend the best known network here (default) |
 | `roamr current` | diagnose the network you're on (incl. latency/jitter) |
 | `roamr list` | list known networks and their scores |
+| `roamr watch` | sample continuously; suggest a switch only when one is *durably* better |
 | `roamr connect <ssid>` | switch to a network |
 
-Flags: `--why` (explain scores), `--json` (machine-readable), `--demo` (no hardware).
+Flags: `--why` (explain scores), `--json` (machine-readable), `--demo` (no hardware),
+`--interval` / `--samples` (for `watch`).
+
+`watch` smooths each network's score over time (EMA) and only flags a switch
+when a challenger beats your current network by a clear margin for several
+consecutive samples — so the recommendation never flaps on signal noise or
+2.4/5 GHz band-steering.
 
 ## How it works
 

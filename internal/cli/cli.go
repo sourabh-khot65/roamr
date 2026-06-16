@@ -25,12 +25,14 @@ Usage:
   roamr [flags]            recommend the best known network here (default)
   roamr current            diagnose the network you're on now
   roamr list               list known networks and their scores
+  roamr watch              sample continuously; suggest switches only when durable
   roamr connect <ssid>     switch to a network
 
 Flags:
-  --why     explain the reasons behind each score
-  --json    machine-readable output
-  --demo    use built-in demo data (no WiFi hardware needed)
+  --why         explain the reasons behind each score
+  --json        machine-readable output
+  --demo        use built-in demo data (no WiFi hardware needed)
+  --interval D  (watch) sample period, e.g. 10s (default 5s)
 `
 
 // Run executes the CLI and returns a process exit code.
@@ -44,6 +46,8 @@ func Run(args []string) int {
 			return cmdCurrent(args[1:])
 		case "list":
 			return cmdList(args[1:])
+		case "watch":
+			return cmdWatch(args[1:])
 		case "connect":
 			return cmdConnect(args[1:])
 		}
