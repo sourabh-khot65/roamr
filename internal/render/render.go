@@ -19,11 +19,17 @@ func Table(w io.Writer, rec *model.Recommendation, showWhy bool) {
 		return
 	}
 
-	best := rec.Best
-	if rec.Current != nil && rec.Current == best {
-		fmt.Fprintf(w, "✓ You're on %s — already the best here.\n\n", best.Network.SSID)
-	} else {
-		fmt.Fprintf(w, "→ %s is your best bet here.\n\n", best.Network.SSID)
+	switch {
+	case rec.Current != nil && !rec.ShouldSwitch:
+		// On a network that's the best, or close enough that switching isn't
+		// worth it (hysteresis) — stay put.
+		if rec.Best != nil && rec.Best.Network.SSID != rec.Current.Network.SSID {
+			fmt.Fprintf(w, "✓ Stay on %s — nothing meaningfully better here.\n\n", rec.Current.Network.SSID)
+		} else {
+			fmt.Fprintf(w, "✓ You're on %s — the best here.\n\n", rec.Current.Network.SSID)
+		}
+	case rec.Best != nil:
+		fmt.Fprintf(w, "→ Switch to %s — clearly better here.\n\n", rec.Best.Network.SSID)
 	}
 
 	const ssidW = 20

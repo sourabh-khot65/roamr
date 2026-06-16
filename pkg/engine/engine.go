@@ -13,6 +13,12 @@ import (
 	"github.com/nonstopio/roamr/pkg/score"
 )
 
+// SwitchMargin is how many score points a challenger must beat the current
+// network by before roamr advises switching. Below this, the two are treated as
+// equivalent and we stay put — this is the hysteresis that stops the
+// recommendation flapping on per-scan signal noise.
+const SwitchMargin = 8
+
 // Recommend scans, filters to saved networks, scores them and ranks best-first.
 func Recommend(ctx context.Context, p provider.NetworkProvider) (*model.Recommendation, error) {
 	caps := p.Capabilities()
@@ -63,7 +69,24 @@ func Recommend(ctx context.Context, p provider.NetworkProvider) (*model.Recommen
 			break
 		}
 	}
+
+	rec.ShouldSwitch = shouldSwitch(rec.Best, rec.Current)
 	return rec, nil
+}
+
+// shouldSwitch applies hysteresis: advise switching only when there is a clear
+// winner — a challenger that beats the current network by at least SwitchMargin.
+func shouldSwitch(best, current *model.Ranked) bool {
+	switch {
+	case best == nil:
+		return false
+	case current == nil:
+		return true // disconnected — any reachable network is better
+	case best.Network.SSID == current.Network.SSID:
+		return false // already on the best
+	default:
+		return best.Score.Value-current.Score.Value >= SwitchMargin
+	}
 }
 
 func channelCounts(scan []model.Network) map[int]int {

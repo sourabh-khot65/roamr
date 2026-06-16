@@ -93,4 +93,10 @@ type Recommendation struct {
 	Networks []Ranked // known + visible, sorted best-first
 	Best     *Ranked  // top of Networks, or nil if none
 	Current  *Ranked  // the network we are on now, or nil
+
+	// ShouldSwitch is true only when Best is a *meaningfully* better choice
+	// than Current (or we are disconnected). Hysteresis: it stays false when
+	// Best merely edges Current within the noise band, so the recommendation
+	// does not flap between near-equal networks while you stand still.
+	ShouldSwitch bool
 }
