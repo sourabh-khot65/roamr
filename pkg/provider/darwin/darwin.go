@@ -100,7 +100,7 @@ func (p *Provider) Current(ctx context.Context) (*model.Network, error) {
 			continue
 		}
 		cur := toModel(n)
-		if gw, err := defaultGateway(ctx); err == nil && gw != "" {
+		if gw := wifiGateway(ctx); gw != "" {
 			if avg, jitter, err := pingStats(ctx, gw); err == nil {
 				cur.LatencyMS, cur.JitterMS = avg, jitter
 			}
@@ -161,13 +161,26 @@ func toBand(b macwifi.Band) model.Band {
 	}
 }
 
-// defaultGateway returns the IPv4 default gateway via `route -n get default`.
-func defaultGateway(ctx context.Context) (string, error) {
-	out, err := exec.CommandContext(ctx, "route", "-n", "get", "default").Output()
-	if err != nil {
-		return "", err
+// wifiGateway returns the IP to ping for link-quality: the Wi-Fi interface's own
+// DHCP router. We query that interface directly (`ipconfig getoption <dev>
+// router`) rather than the system default route, because a VPN (utun*) often
+// owns the default route and has no pingable gateway IP — and because the local
+// router hop is what actually reflects WiFi quality. Falls back to the default
+// route's gateway if the interface has none.
+func wifiGateway(ctx context.Context) string {
+	if dev, err := wifiDevice(ctx); err == nil {
+		if out, err := exec.CommandContext(ctx, "ipconfig", "getoption", dev, "router").Output(); err == nil {
+			if gw := strings.TrimSpace(string(out)); gw != "" {
+				return gw
+			}
+		}
 	}
-	return parseGateway(string(out))
+	if out, err := exec.CommandContext(ctx, "route", "-n", "get", "default").Output(); err == nil {
+		if gw, err := parseGateway(string(out)); err == nil {
+			return gw
+		}
+	}
+	return ""
 }
 
 // parsePreferredNetworks extracts SSIDs from `networksetup
