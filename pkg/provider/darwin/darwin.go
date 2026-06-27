@@ -17,16 +17,17 @@ import (
 	"bufio"
 	"context"
 	"fmt"
-	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/jaisonerick/macwifi"
 	"github.com/nonstopio/roamr/pkg/model"
+	"github.com/nonstopio/roamr/pkg/provider/internal/sys"
 )
 
 type Provider struct {
+	run     sys.Runner
 	mu      sync.Mutex
 	scan    []macwifi.Network
 	scanned bool
@@ -35,7 +36,11 @@ type Provider struct {
 	devDone bool
 }
 
-func New() *Provider { return &Provider{} }
+func New() *Provider { return &Provider{run: sys.Exec{}} }
+
+// newWithRunner builds a Provider over an injected Runner, so tests can drive the
+// orchestration with scripted command output instead of a real radio.
+func newWithRunner(r sys.Runner) *Provider { return &Provider{run: r} }
 
 // device returns the Wi-Fi BSD device name (e.g. en0), cached for the lifetime
 // of this provider so a single command does not re-run networksetup repeatedly.
@@ -45,7 +50,7 @@ func (p *Provider) device(ctx context.Context) (string, error) {
 	if p.devDone {
 		return p.dev, p.devErr
 	}
-	out, err := exec.CommandContext(ctx, "networksetup", "-listallhardwareports").Output()
+	out, err := p.run.Run(ctx, "networksetup", "-listallhardwareports")
 	if err != nil {
 		p.devErr = err
 	} else {
@@ -112,7 +117,7 @@ func (p *Provider) KnownNetworks(ctx context.Context) ([]model.SavedNetwork, err
 	if err != nil {
 		return nil, err
 	}
-	out, err := exec.CommandContext(ctx, "networksetup", "-listpreferredwirelessnetworks", dev).Output()
+	out, err := p.run.Run(ctx, "networksetup", "-listpreferredwirelessnetworks", dev)
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +142,7 @@ func (p *Provider) Current(ctx context.Context) (*model.Network, error) {
 		}
 		cur := toModel(n)
 		if gw := p.gateway(ctx); gw != "" {
-			if avg, jitter, err := pingStats(ctx, gw); err == nil {
+			if avg, jitter, err := p.pingStats(ctx, gw); err == nil {
 				cur.LatencyMS, cur.JitterMS = avg, jitter
 			}
 		}
@@ -158,8 +163,8 @@ func (p *Provider) Connect(ctx context.Context, ssid string) error {
 	// Deliberately do NOT pass the password on the command line — argv is
 	// readable by other local processes (ps). For a network already in the
 	// preferred list, macOS connects using the stored Keychain credential.
-	if out, err := exec.CommandContext(ctx, "networksetup", "-setairportnetwork", dev, ssid).CombinedOutput(); err != nil {
-		return fmt.Errorf("networksetup: %s: %w", strings.TrimSpace(string(out)), err)
+	if _, err := p.run.Run(ctx, "networksetup", "-setairportnetwork", dev, ssid); err != nil {
+		return fmt.Errorf("networksetup -setairportnetwork %q: %w", ssid, err)
 	}
 	return nil
 }
@@ -208,13 +213,13 @@ func toBand(b macwifi.Band) model.Band {
 // route's gateway if the interface has none.
 func (p *Provider) gateway(ctx context.Context) string {
 	if dev, err := p.device(ctx); err == nil {
-		if out, err := exec.CommandContext(ctx, "ipconfig", "getoption", dev, "router").Output(); err == nil {
+		if out, err := p.run.Run(ctx, "ipconfig", "getoption", dev, "router"); err == nil {
 			if gw := strings.TrimSpace(string(out)); gw != "" {
 				return gw
 			}
 		}
 	}
-	if out, err := exec.CommandContext(ctx, "route", "-n", "get", "default").Output(); err == nil {
+	if out, err := p.run.Run(ctx, "route", "-n", "get", "default"); err == nil {
 		if gw, err := parseGateway(string(out)); err == nil {
 			return gw
 		}
@@ -258,11 +263,11 @@ func parseGateway(out string) (string, error) {
 //	round-trip min/avg/max/stddev = 11.1/12.4/14.2/1.0 ms
 //
 // returning avg (latency) and stddev (jitter) in milliseconds.
-func pingStats(ctx context.Context, host string) (avg, jitter float64, err error) {
+func (p *Provider) pingStats(ctx context.Context, host string) (avg, jitter float64, err error) {
 	// Ignore ping's exit status: it returns non-zero when ANY packet is lost,
 	// but the round-trip summary line is still printed and usable. Occasional
 	// loss on real Wi-Fi should not throw away a valid latency reading.
-	out, _ := exec.CommandContext(ctx, "ping", "-c", "5", "-t", "5", host).Output()
+	out, _ := p.run.Run(ctx, "ping", "-c", "5", "-t", "5", host)
 	return parsePing(string(out))
 }
 
