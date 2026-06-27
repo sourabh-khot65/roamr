@@ -6,24 +6,14 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
-	"sort"
 	"time"
 
 	"github.com/nonstopio/roamr/pkg/engine"
 )
 
-// watchDurableTicks is how many consecutive samples a challenger must lead by
-// the switch margin before watch suggests moving — temporal hysteresis on top
-// of the score-margin hysteresis, so a brief blip never raises an alert.
-const watchDurableTicks = 3
-
-// emaAlpha weights the newest sample when smoothing each network's score over
-// time. Lower = smoother/slower; 0.4 reacts in a few samples while damping the
-// per-scan noise and 2.4/5GHz band-steering jitter.
-const emaAlpha = 0.4
-
-// cmdWatch samples continuously, smooths scores, and only suggests switching
-// when a network is durably better. Runs until Ctrl-C.
+// cmdWatch samples continuously and only suggests switching when a network is
+// durably better. The smoothing, ranking and durable-switch logic all live in
+// engine.Sampler; this command owns only the loop and how a tick is printed.
 func cmdWatch(args []string) int {
 	fs := flag.NewFlagSet("roamr watch", flag.ContinueOnError)
 	interval := fs.Duration("interval", 5*time.Second, "time between samples")
@@ -41,9 +31,13 @@ func cmdWatch(args []string) int {
 
 	fmt.Printf("roamr watch — sampling every %s (Ctrl-C to stop)\n", *interval)
 
-	w := &watcher{ema: map[string]float64{}}
+	// One Sampler, one provider, across every tick — so a provider's scan cache
+	// works tick-to-tick instead of being discarded each sample.
+	s := engine.NewSampler(pick(*demo), engine.SamplerOpts{})
+	w := &watcher{}
+
 	n := 1
-	w.sample(ctx, *demo) // first sample immediately
+	w.tick(ctx, s)
 	if *samples > 0 && n >= *samples {
 		return 0
 	}
@@ -55,7 +49,7 @@ func cmdWatch(args []string) int {
 			fmt.Println("\nstopped.")
 			return 0
 		case <-ticker.C:
-			w.sample(ctx, *demo)
+			w.tick(ctx, s)
 			n++
 			if *samples > 0 && n >= *samples {
 				return 0
@@ -64,84 +58,46 @@ func cmdWatch(args []string) int {
 	}
 }
 
+// watcher holds only presentation state: which SSID we last alerted on, so the
+// switch suggestion prints once per durable change rather than every tick.
 type watcher struct {
-	ema     map[string]float64 // smoothed score per SSID
-	streak  int                // consecutive ticks a challenger has led durably
-	alerted string             // SSID we last raised a switch alert for ("" = none)
+	alerted string // SSID we last raised a switch alert for ("" = none)
 }
 
-func (w *watcher) sample(ctx context.Context, demo bool) {
+func (w *watcher) tick(ctx context.Context, s *engine.Sampler) {
 	cctx, cancel := context.WithTimeout(ctx, cmdTimeout)
 	defer cancel()
 
-	rec, err := engine.Recommend(cctx, pick(demo))
+	sample, err := s.Next(cctx)
 	if err != nil {
 		fmt.Printf("%s  scan error: %v\n", clock(), err)
 		return
 	}
-	if len(rec.Networks) == 0 {
+	if len(sample.Networks) == 0 {
 		fmt.Printf("%s  no known networks in range\n", clock())
 		return
 	}
 
-	// Smooth each network's score, then rank on the smoothed value.
-	type row struct {
-		ssid    string
-		val     float64
-		current bool
-	}
-	var rows []row
-	for _, r := range rec.Networks {
-		s := float64(r.Score.Value)
-		if prev, ok := w.ema[r.Network.SSID]; ok {
-			w.ema[r.Network.SSID] = emaAlpha*s + (1-emaAlpha)*prev
-		} else {
-			w.ema[r.Network.SSID] = s
-		}
-		rows = append(rows, row{r.Network.SSID, w.ema[r.Network.SSID], r.Network.Current})
-	}
-	sort.SliceStable(rows, func(i, j int) bool { return rows[i].val > rows[j].val })
+	best := sample.Best
+	sw := sample.Switch
 
-	best := rows[0]
-	var cur *row
-	for i := range rows {
-		if rows[i].current {
-			cur = &rows[i]
-			break
-		}
-	}
-
-	// Durable-switch detection on smoothed scores.
-	durable := false
-	switch {
-	case cur == nil:
-		durable = true // disconnected
-	case best.ssid == cur.ssid:
-		w.streak = 0
-	case best.val-cur.val >= engine.SwitchMargin:
-		w.streak++
-		durable = w.streak >= watchDurableTicks
-	default:
-		w.streak = 0
-	}
-
-	// One status line per sample, with a hint while a challenger is building
-	// toward (but has not yet reached) the durability threshold.
 	curLabel := "—"
-	if cur != nil {
-		curLabel = fmt.Sprintf("%s (%.0f)", cur.ssid, cur.val)
+	if sample.Current != nil {
+		curLabel = fmt.Sprintf("%s (%.0f)", sample.Current.Network.SSID, sample.Current.Smoothed)
 	}
+	// Hint while a challenger is building toward, but has not yet reached, the
+	// durability threshold.
 	note := ""
-	if cur != nil && best.ssid != cur.ssid && w.streak > 0 && !durable {
-		note = fmt.Sprintf("  (candidate %d/%d)", w.streak, watchDurableTicks)
+	if sample.Current != nil && best.Network.SSID != sample.Current.Network.SSID && sw.Streak > 0 && !sw.Durable {
+		note = fmt.Sprintf("  (candidate %d/%d)", sw.Streak, sw.NeedTicks)
 	}
-	fmt.Printf("%s  on %-22s  best %s (%.0f)%s\n", clock(), curLabel, best.ssid, best.val, note)
+	fmt.Printf("%s  on %-22s  best %s (%.0f)%s\n", clock(), curLabel, best.Network.SSID, best.Smoothed, note)
 
 	// Raise an alert once per durable change; clear it when we settle back.
-	if durable && w.alerted != best.ssid {
-		fmt.Printf("   ⚠ SWITCH suggested: %s has been clearly better for %d samples\n", best.ssid, w.streak)
-		w.alerted = best.ssid
-	} else if !durable && w.alerted != "" {
+	if sw.Durable && w.alerted != best.Network.SSID {
+		fmt.Printf("   ⚠ SWITCH suggested: %s has been clearly better for %d samples\n", best.Network.SSID, sw.Streak)
+		w.alerted = best.Network.SSID
+	} else if !sw.Durable && w.alerted != "" {
 		fmt.Printf("   ✓ settled — %s is fine again\n", curLabel)
 		w.alerted = ""
 	}
