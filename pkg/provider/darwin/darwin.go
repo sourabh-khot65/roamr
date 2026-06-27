@@ -55,14 +55,8 @@ func (p *Provider) device(ctx context.Context) (string, error) {
 	return p.dev, p.devErr
 }
 
-// rawScan caches the scan for the lifetime of this provider (one CLI run) so we
-// only spawn the signed helper / trigger the Location prompt once per command.
-func (p *Provider) rawScan(ctx context.Context) ([]macwifi.Network, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.scanned {
-		return p.scan, nil
-	}
+// scanLocked performs a live scan and updates the cache. Caller holds p.mu.
+func (p *Provider) scanLocked(ctx context.Context) ([]macwifi.Network, error) {
 	nets, err := macwifi.Scan(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("scan failed (is Location permission granted?): %w", err)
@@ -71,8 +65,29 @@ func (p *Provider) rawScan(ctx context.Context) ([]macwifi.Network, error) {
 	return nets, nil
 }
 
+// scanFresh always takes a live scan. Scan calls it, so each watch tick (which
+// calls Scan once) reflects the current radio rather than a frozen snapshot —
+// the Sampler reuses one provider across ticks.
+func (p *Provider) scanFresh(ctx context.Context) ([]macwifi.Network, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.scanLocked(ctx)
+}
+
+// scanCached reuses the most recent scan when one exists, else takes a fresh
+// one. Current uses it so that within a single Recommend (Scan then Current) we
+// do not spawn the signed helper — or trigger the Location prompt — twice.
+func (p *Provider) scanCached(ctx context.Context) ([]macwifi.Network, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.scanned {
+		return p.scan, nil
+	}
+	return p.scanLocked(ctx)
+}
+
 func (p *Provider) Scan(ctx context.Context) ([]model.Network, error) {
-	nets, err := p.rawScan(ctx)
+	nets, err := p.scanFresh(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +127,7 @@ func (p *Provider) KnownNetworks(ctx context.Context) ([]model.SavedNetwork, err
 // Location-permitted source on modern macOS), enriched with live gateway
 // latency/jitter.
 func (p *Provider) Current(ctx context.Context) (*model.Network, error) {
-	nets, err := p.rawScan(ctx)
+	nets, err := p.scanCached(ctx)
 	if err != nil {
 		return nil, err
 	}
