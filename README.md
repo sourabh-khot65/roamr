@@ -66,7 +66,7 @@ pluggable seam — see [docs/adding-a-platform.md](docs/adding-a-platform.md).
 |---|---|---|
 | macOS | signed CoreWLAN helper via `macwifi` ([ADR-0002](docs/adr/0002-macos-scanning-via-macwifi.md)) | **working** (Apple Silicon, macOS 13+) |
 | Windows | `netsh wlan` | stub |
-| Linux | `nmcli` (NetworkManager) | stub |
+| Linux | `nmcli` (NetworkManager) | **implemented** (fixture-tested; pending on-device check) |
 
 macOS needs Location permission to read WiFi details (granted to the embedded
 helper on first run); **no paid Apple account is required to build or run
