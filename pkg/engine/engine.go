@@ -39,6 +39,11 @@ func Recommend(ctx context.Context, p provider.NetworkProvider) (*model.Recommen
 		savedSet[s.SSID] = true
 	}
 
+	// A band-steering AP can broadcast one SSID on two radios, so the scan may
+	// hold several entries per SSID. You connect to an SSID, not a BSSID, so we
+	// rank each SSID once — keeping its best-scoring radio. First-seen scan order
+	// is preserved (idx tracks each SSID's slot) so equal scores sort stably.
+	idx := make(map[string]int)
 	var ranked []model.Ranked
 	for _, n := range scan {
 		if !savedSet[n.SSID] {
@@ -52,7 +57,15 @@ func Recommend(ctx context.Context, p provider.NetworkProvider) (*model.Recommen
 			n.Current = true
 			n.LatencyMS, n.JitterMS = current.LatencyMS, current.JitterMS
 		}
-		ranked = append(ranked, model.Ranked{Network: n, Score: score.Score(n, caps)})
+		r := model.Ranked{Network: n, Score: score.Score(n, caps)}
+		if pos, seen := idx[n.SSID]; seen {
+			if r.Score.Value > ranked[pos].Score.Value {
+				ranked[pos] = r // a better radio for an SSID we already have
+			}
+			continue
+		}
+		idx[n.SSID] = len(ranked)
+		ranked = append(ranked, r)
 	}
 
 	sort.SliceStable(ranked, func(i, j int) bool {
