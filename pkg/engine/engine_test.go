@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/nonstopio/roamr/pkg/model"
-	"github.com/nonstopio/roamr/pkg/provider/mock"
+	"github.com/sourabh-khot65/roamr/pkg/model"
+	"github.com/sourabh-khot65/roamr/pkg/provider/mock"
 )
 
 func ranked(ssid string, score int) *model.Ranked {

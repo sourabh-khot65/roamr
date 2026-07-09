@@ -8,7 +8,7 @@ package score
 import (
 	"fmt"
 
-	"github.com/nonstopio/roamr/pkg/model"
+	"github.com/sourabh-khot65/roamr/pkg/model"
 )
 
 // weights for each signal; they need not sum to 1 — the score normalises by

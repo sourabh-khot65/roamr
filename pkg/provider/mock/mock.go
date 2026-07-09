@@ -7,7 +7,7 @@ package mock
 import (
 	"context"
 
-	"github.com/nonstopio/roamr/pkg/model"
+	"github.com/sourabh-khot65/roamr/pkg/model"
 )
 
 type Provider struct{}

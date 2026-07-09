@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nonstopio/roamr/pkg/model"
+	"github.com/sourabh-khot65/roamr/pkg/model"
 )
 
 // nmcli -t escapes colons inside fields (notably BSSID) with a backslash and

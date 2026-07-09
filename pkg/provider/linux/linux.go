@@ -20,8 +20,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nonstopio/roamr/pkg/model"
-	"github.com/nonstopio/roamr/pkg/provider/internal/sys"
+	"github.com/sourabh-khot65/roamr/pkg/model"
+	"github.com/sourabh-khot65/roamr/pkg/provider/internal/sys"
 )
 
 type Provider struct {

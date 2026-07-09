@@ -4,8 +4,8 @@ import (
 	"context"
 	"sort"
 
-	"github.com/nonstopio/roamr/pkg/model"
-	"github.com/nonstopio/roamr/pkg/provider"
+	"github.com/sourabh-khot65/roamr/pkg/model"
+	"github.com/sourabh-khot65/roamr/pkg/provider"
 )
 
 // Default temporal-smoothing knobs, applied when a SamplerOpts field is zero.

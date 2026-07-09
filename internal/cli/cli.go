@@ -10,10 +10,10 @@ import (
 	"os"
 	"time"
 
-	"github.com/nonstopio/roamr/internal/render"
-	"github.com/nonstopio/roamr/pkg/engine"
-	"github.com/nonstopio/roamr/pkg/provider"
-	"github.com/nonstopio/roamr/pkg/provider/mock"
+	"github.com/sourabh-khot65/roamr/internal/render"
+	"github.com/sourabh-khot65/roamr/pkg/engine"
+	"github.com/sourabh-khot65/roamr/pkg/provider"
+	"github.com/sourabh-khot65/roamr/pkg/provider/mock"
 )
 
 // cmdTimeout bounds every command so a wedged OS WiFi call cannot hang roamr.

@@ -9,7 +9,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/nonstopio/roamr/pkg/model"
+	"github.com/sourabh-khot65/roamr/pkg/model"
 )
 
 // Table prints a human-friendly ranked list with a headline recommendation.

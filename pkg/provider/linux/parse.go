@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nonstopio/roamr/pkg/model"
+	"github.com/sourabh-khot65/roamr/pkg/model"
 )
 
 // parsePing reads the round-trip summary from Linux `ping` output:

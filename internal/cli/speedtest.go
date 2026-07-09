@@ -8,7 +8,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/nonstopio/roamr/pkg/speedtest"
+	"github.com/sourabh-khot65/roamr/pkg/speedtest"
 )
 
 // speedtestTimeout bounds the download window; fast links finish early.

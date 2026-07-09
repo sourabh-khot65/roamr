@@ -15,7 +15,7 @@ checklist — you should not need to touch the engine, scorer, CLI or renderers.
    ```go
    //go:build freebsd
    package provider
-   import "github.com/nonstopio/roamr/pkg/provider/freebsd"
+   import "github.com/sourabh-khot65/roamr/pkg/provider/freebsd"
    func Default() NetworkProvider { return freebsd.New() }
    ```
    and update the `!`-list in `provider_other.go` so the fallback excludes it.

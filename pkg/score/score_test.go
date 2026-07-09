@@ -3,7 +3,7 @@ package score
 import (
 	"testing"
 
-	"github.com/nonstopio/roamr/pkg/model"
+	"github.com/sourabh-khot65/roamr/pkg/model"
 )
 
 var fullCaps = model.Capabilities{ChannelUtil: true, PHYMode: true, CurrentLink: true}

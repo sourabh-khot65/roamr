@@ -8,9 +8,9 @@ import (
 	"context"
 	"sort"
 
-	"github.com/nonstopio/roamr/pkg/model"
-	"github.com/nonstopio/roamr/pkg/provider"
-	"github.com/nonstopio/roamr/pkg/score"
+	"github.com/sourabh-khot65/roamr/pkg/model"
+	"github.com/sourabh-khot65/roamr/pkg/provider"
+	"github.com/sourabh-khot65/roamr/pkg/score"
 )
 
 // SwitchMargin is how many score points a challenger must beat the current

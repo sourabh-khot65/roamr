@@ -1,4 +1,4 @@
-module github.com/nonstopio/roamr
+module github.com/sourabh-khot65/roamr
 
 go 1.26.1
 

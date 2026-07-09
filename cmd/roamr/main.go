@@ -4,7 +4,7 @@ package main
 import (
 	"os"
 
-	"github.com/nonstopio/roamr/internal/cli"
+	"github.com/sourabh-khot65/roamr/internal/cli"
 )
 
 func main() {

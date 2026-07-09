@@ -8,7 +8,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/nonstopio/roamr/pkg/model"
+	"github.com/sourabh-khot65/roamr/pkg/model"
 )
 
 // ErrUnsupported is returned by methods a platform cannot perform (e.g. Connect

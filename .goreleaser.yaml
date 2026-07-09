@@ -30,9 +30,9 @@ checksum:
 # Distribution channels are wired up at first tagged release; left commented so
 # `goreleaser check` passes before the tap/bucket repos exist.
 # brews:
-#   - repository: { owner: nonstopio, name: homebrew-tap }
+#   - repository: { owner: sourabh-khot65, name: homebrew-tap }
 # scoops:
-#   - repository: { owner: nonstopio, name: scoop-bucket }
+#   - repository: { owner: sourabh-khot65, name: scoop-bucket }
 
 release:
   draft: true

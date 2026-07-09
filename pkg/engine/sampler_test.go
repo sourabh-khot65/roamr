@@ -5,7 +5,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nonstopio/roamr/pkg/model"
+	"github.com/sourabh-khot65/roamr/pkg/model"
 )
 
 // The smoothed score must follow the EMA recurrence across ticks — lagging the

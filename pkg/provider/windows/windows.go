@@ -14,7 +14,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/nonstopio/roamr/pkg/model"
+	"github.com/sourabh-khot65/roamr/pkg/model"
 )
 
 var errTODO = errors.New("windows provider not yet implemented")
