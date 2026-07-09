@@ -34,14 +34,19 @@ Flags:
   --json        machine-readable output
   --demo        use built-in demo data (no WiFi hardware needed)
   --interval D  (watch) sample period, e.g. 10s (default 5s)
+  --version     print the roamr version
 `
 
-// Run executes the CLI and returns a process exit code.
-func Run(args []string) int {
+// Run executes the CLI and returns a process exit code. version is the
+// build-stamped release string, surfaced by `roamr --version`.
+func Run(args []string, version string) int {
 	if len(args) > 0 {
 		switch args[0] {
 		case "-h", "--help", "help":
 			fmt.Print(usage)
+			return 0
+		case "-v", "--version", "version":
+			fmt.Printf("roamr %s\n", version)
 			return 0
 		case "current":
 			return cmdCurrent(args[1:])
