@@ -27,10 +27,35 @@ archives:
 checksum:
   name_template: "checksums.txt"
 
-# Distribution channels are wired up at first tagged release; left commented so
-# `goreleaser check` passes before the tap/bucket repos exist.
-# brews:
-#   - repository: { owner: sourabh-khot65, name: homebrew-tap }
+# macOS distribution: a Homebrew cask pushed to the personal tap repo on each
+# release. (The older `brews:`/formula path is deprecated by GoReleaser.) Casks
+# apply the com.apple.quarantine attribute, which would trigger Gatekeeper on our
+# unsigned binary, so the post-install hook strips it — giving brew users a clean
+# run without notarization. Browser downloads from the Releases page don't get
+# this and still need the manual `xattr` step documented in the README.
+# Prerequisite: create sourabh-khot65/homebrew-tap and a PAT with contents:write
+# on it, stored as the HOMEBREW_TAP_TOKEN secret (see .github/workflows/release.yml).
+homebrew_casks:
+  - name: roamr
+    binaries:
+      - roamr
+    homepage: "https://github.com/sourabh-khot65/roamr"
+    description: "Find the best WiFi network for where you are — instantly, without dropping your connection"
+    license: "MIT"
+    hooks:
+      post:
+        install: |
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/roamr"]
+          end
+    repository:
+      owner: sourabh-khot65
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+
+# Windows distribution (Scoop) stays disabled until the netsh provider is real —
+# shipping an install path to a stub that errors on every command is worse than
+# offering none. Enable alongside the Windows provider.
 # scoops:
 #   - repository: { owner: sourabh-khot65, name: scoop-bucket }
 

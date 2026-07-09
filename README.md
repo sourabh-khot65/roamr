@@ -9,8 +9,34 @@ reads everything your OS already knows about every nearby **saved** network,
 scores them for real-world quality, explains *why*, and tells you which to use.
 
 > Status: **early, but real on macOS.** The engine, scorer, CLI and demo work,
-> and the **macOS** provider reads live WiFi data. Windows and Linux providers
-> are stubs being filled in. No Mac? Try `--demo`.
+> and the **macOS** provider reads live WiFi data. The Linux provider is
+> implemented but not yet verified on-device; Windows is still a stub. No Mac?
+> Try `--demo`.
+
+## Install
+
+**macOS (recommended)** — via Homebrew. The cask strips the quarantine
+attribute on install, so the binary runs without the Gatekeeper warning a
+browser download would trigger:
+
+```sh
+brew install --cask sourabh-khot65/tap/roamr
+```
+
+**Any platform** — download a binary from the [latest release](https://github.com/sourabh-khot65/roamr/releases/latest),
+or build from source with Go 1.26+:
+
+```sh
+go install github.com/sourabh-khot65/roamr/cmd/roamr@latest
+```
+
+> **macOS raw-download note:** binaries downloaded from the Releases page (rather
+> than via Homebrew) are unsigned, so Gatekeeper quarantines them. Clear it once
+> with `xattr -d com.apple.quarantine ./roamr`. Homebrew installs are not
+> affected. Developer-ID notarization is planned but out of scope for v0.x.
+
+> **Linux is preview:** the `nmcli` provider is implemented and fixture-tested
+> but not yet exercised on real hardware. Windows has no provider yet.
 
 ## Quick start
 

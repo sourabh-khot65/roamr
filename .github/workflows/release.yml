@@ -1,0 +1,36 @@
+name: Release
+
+# Runs on a version tag (e.g. v0.1.0). GoReleaser cross-compiles every target
+# from this one runner (CGO_ENABLED=0), then drafts a GitHub Release with the
+# archives and checksums. Publish the draft manually for now (release.draft:
+# true in .goreleaser.yaml).
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # create the GitHub Release and upload assets
+
+jobs:
+  goreleaser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # GoReleaser needs full history + tags for the changelog
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          version: "~> v2"
+          args: release --clean
+        env:
+          # Creates the release and uploads archives in THIS repo.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The `brews:` block pushes the formula to sourabh-khot65/homebrew-tap,
+          # which GITHUB_TOKEN cannot write. Create a fine-grained PAT with
+          # contents:write on the tap repo and store it as HOMEBREW_TAP_TOKEN.
+          # Until that secret exists, the release job fails at the tap-push step
+          # (the archives and GitHub Release are already created by then).
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
