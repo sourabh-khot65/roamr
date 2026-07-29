@@ -1,5 +1,10 @@
 # roamr
 
+[![Release](https://img.shields.io/github/v/release/sourabh-khot65/roamr?sort=semver)](https://github.com/sourabh-khot65/roamr/releases/latest)
+[![CI](https://github.com/sourabh-khot65/roamr/actions/workflows/ci.yml/badge.svg)](https://github.com/sourabh-khot65/roamr/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/sourabh-khot65/roamr.svg)](https://pkg.go.dev/github.com/sourabh-khot65/roamr)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Find the best WiFi network for where you are — instantly, without dropping your connection.**
 
 In an office (or home) with several WiFi networks, the *best* one changes as you
@@ -8,10 +13,11 @@ still be slow (crowded 2.4 GHz, old WiFi standard, congested channel). `roamr`
 reads everything your OS already knows about every nearby **saved** network,
 scores them for real-world quality, explains *why*, and tells you which to use.
 
-> Status: **early, but real on macOS.** The engine, scorer, CLI and demo work,
-> and the **macOS** provider reads live WiFi data. The Linux provider is
-> implemented but not yet verified on-device; Windows is still a stub. No Mac?
-> Try `--demo`.
+> **Status: v0.1.0 — live on macOS.** Install today:
+> `brew install --cask sourabh-khot65/tap/roamr`. The engine, scorer, CLI, and
+> demo are done, and the **macOS** provider reads live WiFi data. **Linux** is
+> implemented but not yet verified on real hardware (preview); **Windows** has
+> no provider yet. No Mac? Try `--demo`.
 
 ## Install
 
@@ -40,18 +46,25 @@ go install github.com/sourabh-khot65/roamr/cmd/roamr@latest
 
 ## Quick start
 
+Once installed, try the built-in demo (no WiFi hardware needed):
+
 ```sh
-go run ./cmd/roamr --demo --why
+roamr --demo --why          # or, from source: go run ./cmd/roamr --demo --why
 ```
 
 ```
-✓ You're on Office-5G — already the best here.
+✓ You're on Office-5G — the best here.
 
-* Office-5G      ▀▀▀▀▀  96%  5GHz   ax         score 95
+▸ Office-5G             ▀▀▀▀▀  96%  5GHz   ax    score  95
       - strong signal (-52 dBm)
       - channel is clear
       - 12 ms to gateway, stable
-  Office-2G      ▀▀▀▀▀ 100%  2.4GHz n          score 65
+  Office-Guest          ▀▀▀▀▁  74%  5GHz   ac    score  83
+      - channel is clear
+  Office-Backup         ▀▀▁▁▁  36%  5GHz   ac    score  70
+      - weak signal (-82 dBm)
+      - channel is clear
+  Office-2G             ▀▀▀▀▀ 100%  2.4GHz n     score  65
       - strong signal (-48 dBm)
       - 2.4 GHz — slower, more interference
       - WiFi 4 — older, slower standard

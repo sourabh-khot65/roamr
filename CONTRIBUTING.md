@@ -19,8 +19,12 @@ fixtures cover it.
 
 - `pkg/model` — shared types (no dependencies).
 - `pkg/provider` — the platform seam. **Most OS work happens here.**
+- `pkg/provider/internal/sys` — the `Runner` seam every OS command goes through
+  (`exec` in production, a fake in tests). This is why providers are testable
+  with no radio: inject a scripted `Runner` and assert on the parsed result.
 - `pkg/score` — the quality score (pure function; tune weights here).
-- `pkg/engine` — orchestration.
+- `pkg/engine` — orchestration, plus the `Sampler` (EMA smoothing + durable-switch
+  detection for `watch`).
 - `internal/cli`, `internal/render` — CLI and output.
 
 ## Common tasks
@@ -34,6 +38,23 @@ fixtures cover it.
 
 Load-bearing decisions are recorded as ADRs in `docs/adr/`. If you change one,
 add a new ADR that supersedes it rather than editing history.
+
+## Releasing
+
+Releases are cut by GoReleaser from a version tag — no manual binary building:
+
+```sh
+git tag -a v0.2.0 -m "roamr v0.2.0"
+git push origin v0.2.0
+```
+
+The `Release` workflow (`.github/workflows/release.yml`) cross-compiles all six
+targets, drafts a GitHub Release with archives + checksums, and pushes an updated
+Homebrew cask to the `homebrew-tap` repo. The version is stamped into the binary
+via `-ldflags "-X main.version=..."` and surfaced by `roamr --version`. Review
+and publish the draft, then verify with
+`brew install --cask sourabh-khot65/tap/roamr`. Pushing the cask requires the
+`HOMEBREW_TAP_TOKEN` secret (a PAT with `contents:write` on the tap repo).
 
 ## Pull requests
 

@@ -46,3 +46,10 @@ tool to function, and is explicitly **out of scope for v1** — we document the
   `ErrUnsupported`; wiring in `macwifi` is a tracked follow-up task.
 - Verify `macwifi`'s license (MIT) and helper notarization status before adding
   it to `go.mod`.
+
+## Update (2026-07, post-v0.1.0)
+
+The two follow-ups above are done: the `darwin` provider is fully implemented on
+`macwifi` (no longer a stub) and shipped in v0.1.0, and `macwifi` (MIT) is in
+`go.mod`. The decision stands as Accepted; the stub note above is retained as
+historical context.
