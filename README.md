@@ -13,6 +13,8 @@ be slow: crowded 2.4 GHz, an old WiFi standard, a congested channel. `roamr`
 reads what your OS already knows about every nearby **saved** network, scores
 them for real-world quality, explains why, and tells you which to use.
 
+![roamr ranking saved WiFi networks and explaining why Office-2G, despite 100% signal, ranks last](docs/demo.gif)
+
 **Status:** v0.1.0 is live on macOS (`brew install --cask sourabh-khot65/tap/roamr`).
 The engine, scorer, CLI, and demo are done, and the macOS provider reads live
 WiFi data. Linux is implemented but not yet verified on real hardware (preview),
@@ -49,25 +51,25 @@ roamr --demo --why          # or, from source: go run ./cmd/roamr --demo --why
 ```
 
 ```
-✓ You're on Office-5G — the best here.
+→ Switch to Office-6E — clearly better here.
 
-▸ Office-5G             ▀▀▀▀▀  96%  5GHz   ax    score  95
-      - strong signal (-52 dBm)
+  Office-6E             ▀▀▀▀▁  86%  6GHz   ax    score  95
+      - 6 GHz — fast, uncongested
       - channel is clear
-      - 12 ms to gateway, stable
-  Office-Guest          ▀▀▀▀▁  74%  5GHz   ac    score  83
+  Office-5G             ▀▀▀▀▀  92%  5GHz   ax    score  93
+      - strong signal (-54 dBm)
       - channel is clear
-  Office-Backup         ▀▀▁▁▁  36%  5GHz   ac    score  70
-      - weak signal (-82 dBm)
+  Office-Guest          ▀▀▀▁▁  68%  5GHz   ac    score  81
       - channel is clear
-  Office-2G             ▀▀▀▀▀ 100%  2.4GHz n     score  65
-      - strong signal (-48 dBm)
+▸ Office-2G             ▀▀▀▀▀ 100%  2.4GHz n     score  69
+      - strong signal (-47 dBm)
       - 2.4 GHz — slower, more interference
       - WiFi 4 — older, slower standard
 ```
 
-Office-2G shows 100% signal but ranks last: 2.4 GHz on an old standard. That
-gap between "full bars" and "actually good" is the whole point of roamr.
+You're on Office-2G (the ▸) with 100% signal, but roamr ranks it last, 2.4 GHz
+on old WiFi 4, and points you to Office-6E instead. That gap between "full bars"
+and "actually good" is the whole point of roamr.
 
 ## Commands
 

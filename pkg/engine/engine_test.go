@@ -112,8 +112,9 @@ func TestRecommendRanksKnownNetworks(t *testing.T) {
 			t.Fatalf("unsaved network %q leaked into ranking", r.Network.SSID)
 		}
 	}
-	// Office-5G (WiFi6, clean 5GHz) should beat Office-2G (WiFi4, congested).
-	if rec.Best.Network.SSID != "Office-5G" {
-		t.Fatalf("expected Office-5G best, got %q", rec.Best.Network.SSID)
+	// Office-6E (WiFi 6E, clean 6 GHz) should win over the 2.4 GHz/WiFi 4 trap
+	// the device is currently on.
+	if rec.Best.Network.SSID != "Office-6E" {
+		t.Fatalf("expected Office-6E best, got %q", rec.Best.Network.SSID)
 	}
 }
