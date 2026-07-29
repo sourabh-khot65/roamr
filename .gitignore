@@ -12,3 +12,6 @@
 .DS_Store
 .idea/
 .vscode/
+
+# Local tooling (not part of the project)
+.mcp.json

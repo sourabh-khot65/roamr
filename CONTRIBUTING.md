@@ -12,27 +12,27 @@ go vet ./...
 go run ./cmd/roamr --demo --why
 ```
 
-No WiFi hardware is needed for development — the `mock` provider and `testdata/`
+No WiFi hardware is needed for development; the `mock` provider and `testdata/`
 fixtures cover it.
 
 ## Where things live
 
-- `pkg/model` — shared types (no dependencies).
-- `pkg/provider` — the platform seam. **Most OS work happens here.**
-- `pkg/provider/internal/sys` — the `Runner` seam every OS command goes through
-  (`exec` in production, a fake in tests). This is why providers are testable
-  with no radio: inject a scripted `Runner` and assert on the parsed result.
-- `pkg/score` — the quality score (pure function; tune weights here).
-- `pkg/engine` — orchestration, plus the `Sampler` (EMA smoothing + durable-switch
-  detection for `watch`).
-- `internal/cli`, `internal/render` — CLI and output.
+- `pkg/model`: shared types (no dependencies).
+- `pkg/provider`: the platform seam. Most OS work happens here.
+- `pkg/provider/internal/sys`: the `Runner` seam every OS command goes through
+  (`exec` in production, a fake in tests). It's why providers are testable
+  without a radio: inject a scripted `Runner` and assert on the parsed result.
+- `pkg/score`: the quality score (a pure function; tune weights here).
+- `pkg/engine`: orchestration, plus the `Sampler` (EMA smoothing and
+  durable-switch detection for `watch`).
+- `internal/cli`, `internal/render`: CLI and output.
 
 ## Common tasks
 
-- **Implement or improve an OS provider** → read
-  [docs/adding-a-platform.md](docs/adding-a-platform.md). Parse against fixtures
-  in `testdata/`; keep `Scan` passive (never disconnect the user).
-- **Tune or extend scoring** → edit `pkg/score`, add a `Reason`, add a test.
+- **Implement or improve an OS provider.** Read
+  [docs/adding-a-platform.md](docs/adding-a-platform.md), parse against fixtures
+  in `testdata/`, and keep `Scan` passive (never disconnect the user).
+- **Tune or extend scoring.** Edit `pkg/score`, add a `Reason`, add a test.
 
 ## Decisions
 
@@ -41,7 +41,8 @@ add a new ADR that supersedes it rather than editing history.
 
 ## Releasing
 
-Releases are cut by GoReleaser from a version tag — no manual binary building:
+Releases are cut by GoReleaser from a version tag; there's no manual binary
+building:
 
 ```sh
 git tag -a v0.2.0 -m "roamr v0.2.0"
@@ -55,6 +56,14 @@ via `-ldflags "-X main.version=..."` and surfaced by `roamr --version`. Review
 and publish the draft, then verify with
 `brew install --cask sourabh-khot65/tap/roamr`. Pushing the cask requires the
 `HOMEBREW_TAP_TOKEN` secret (a PAT with `contents:write` on the tap repo).
+
+## Dependencies
+
+roamr keeps exactly one direct dependency (`macwifi`) and zero transitive ones;
+please keep it that way where you can. `macwifi` embeds a signed helper binary,
+so any version bump ships new executable code. Re-verify its signature and
+notarization before merging the bump, following the checklist in
+[SECURITY.md](SECURITY.md#verifying-macwifi-on-a-version-bump).
 
 ## Pull requests
 

@@ -54,7 +54,7 @@ type NetworkProvider interface {
 
 ## The score
 
-`score.Score(Network, Capabilities) Score` is a pure function — a normalised,
+`score.Score(Network, Capabilities) Score` is a pure function: a normalised,
 weighted blend of signal (0.30), band (0.20), channel congestion (0.20),
 PHY/standard (0.15) and live latency/jitter (0.15, current network only). Every
 contributing signal can emit a human "reason", which is what powers `--why` and
