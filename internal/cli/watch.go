@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"time"
 
+	"github.com/sourabh-khot65/roamr/internal/render"
 	"github.com/sourabh-khot65/roamr/pkg/engine"
 )
 
@@ -19,6 +20,7 @@ func cmdWatch(args []string) int {
 	interval := fs.Duration("interval", 5*time.Second, "time between samples")
 	samples := fs.Int("samples", 0, "stop after N samples (0 = run until Ctrl-C)")
 	demo := fs.Bool("demo", false, "use built-in demo data")
+	asJSON := fs.Bool("json", false, "emit newline-delimited JSON events")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -29,15 +31,19 @@ func cmdWatch(args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	fmt.Printf("roamr watch — sampling every %s (Ctrl-C to stop)\n", *interval)
+	// The JSON stream is machine-readable: no human header, and stopping on
+	// Ctrl-C is silent (the consumer sees the pipe close).
+	if !*asJSON {
+		fmt.Printf("roamr watch — sampling every %s (Ctrl-C to stop)\n", *interval)
+	}
 
 	// One Sampler, one provider, across every tick — so a provider's scan cache
 	// works tick-to-tick instead of being discarded each sample.
 	s := engine.NewSampler(pick(*demo), engine.SamplerOpts{})
-	w := &watcher{}
+	w := &watcher{json: *asJSON}
 
 	n := 1
-	w.tick(ctx, s)
+	w.tick(ctx, s, n)
 	if *samples > 0 && n >= *samples {
 		return 0
 	}
@@ -46,11 +52,13 @@ func cmdWatch(args []string) int {
 	for {
 		select {
 		case <-ctx.Done():
-			fmt.Println("\nstopped.")
+			if !*asJSON {
+				fmt.Println("\nstopped.")
+			}
 			return 0
 		case <-ticker.C:
-			w.tick(ctx, s)
 			n++
+			w.tick(ctx, s, n)
 			if *samples > 0 && n >= *samples {
 				return 0
 			}
@@ -61,14 +69,25 @@ func cmdWatch(args []string) int {
 // watcher holds only presentation state: which SSID we last alerted on, so the
 // switch suggestion prints once per durable change rather than every tick.
 type watcher struct {
+	json    bool   // emit JSON events instead of the human line
 	alerted string // SSID we last raised a switch alert for ("" = none)
 }
 
-func (w *watcher) tick(ctx context.Context, s *engine.Sampler) {
+func (w *watcher) tick(ctx context.Context, s *engine.Sampler, seq int) {
 	cctx, cancel := context.WithTimeout(ctx, cmdTimeout)
 	defer cancel()
 
 	sample, err := s.Next(cctx)
+	if w.json {
+		if err != nil {
+			_ = render.WriteEvent(os.Stdout, render.ScanErrorEvent(seq, err))
+			return
+		}
+		// An empty scan is a valid tick (no known networks in range); the
+		// consumer sees best/current null and an empty networks list.
+		_ = render.WriteEvent(os.Stdout, render.TickEvent(seq, sample))
+		return
+	}
 	if err != nil {
 		fmt.Printf("%s  scan error: %v\n", clock(), err)
 		return
