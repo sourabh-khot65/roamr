@@ -113,6 +113,10 @@ func cmdCurrent(args []string) int {
 	if err != nil {
 		return fail(err)
 	}
+	if f.json {
+		_ = render.CurrentJSON(os.Stdout, cur)
+		return 0
+	}
 	if cur == nil {
 		fmt.Println("Not connected to any WiFi network.")
 		return 0
