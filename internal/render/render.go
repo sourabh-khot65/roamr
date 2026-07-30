@@ -70,6 +70,15 @@ func JSON(w io.Writer, rec *model.Recommendation) error {
 	return enc.Encode(rec)
 }
 
+// CurrentJSON prints the network you're on as machine-readable output. A nil
+// network (not connected) encodes as JSON null so `roamr current --json` is
+// always parseable.
+func CurrentJSON(w io.Writer, cur *model.Network) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(cur)
+}
+
 func bars(pct int) string {
 	const n = 5
 	filled := (pct*n + 50) / 100
