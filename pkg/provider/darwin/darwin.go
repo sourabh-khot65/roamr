@@ -163,8 +163,15 @@ func (p *Provider) Connect(ctx context.Context, ssid string) error {
 	// Deliberately do NOT pass the password on the command line — argv is
 	// readable by other local processes (ps). For a network already in the
 	// preferred list, macOS connects using the stored Keychain credential.
-	if _, err := p.run.Run(ctx, "networksetup", "-setairportnetwork", dev, ssid); err != nil {
+	out, err := p.run.Run(ctx, "networksetup", "-setairportnetwork", dev, ssid)
+	if err != nil {
 		return fmt.Errorf("networksetup -setairportnetwork %q: %w", ssid, err)
+	}
+	// networksetup exits 0 even when the join fails, printing the reason on
+	// stdout (e.g. "Could not find network X."). A successful join prints
+	// nothing, so any output is an error.
+	if msg := strings.TrimSpace(string(out)); msg != "" {
+		return fmt.Errorf("could not join %q: %s", ssid, msg)
 	}
 	return nil
 }

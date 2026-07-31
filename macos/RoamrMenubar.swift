@@ -130,6 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let lock = NSLock()
     var pendingEvent: WatchEvent?
     var pendingStop: String?
+    var pendingConnectError: String?
     var uiTimer: Timer?
 
     // While connecting, the icon spins until a watch tick reports we've landed on
@@ -174,7 +175,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lock.lock()
         let ev = pendingEvent; pendingEvent = nil
         let stop = pendingStop; pendingStop = nil
+        let connErr = pendingConnectError; pendingConnectError = nil
         lock.unlock()
+        if let connErr = connErr { finishConnecting(success: false, reason: connErr) }
         if let ev = ev { handle(ev) }
         if let stop = stop { showError("watch stopped: \(stop)") }
     }
@@ -285,16 +288,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let ssid = sender.representedObject as? String, let bin = binary else { return }
         connecting = ssid
         startSpinner(ssid)
-        DispatchQueue.global(qos: .userInitiated).async {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let p = Process()
             p.executableURL = URL(fileURLWithPath: bin)
             p.arguments = ["connect", ssid]
-            try? p.run()
+            let pipe = Pipe()
+            p.standardOutput = pipe
+            p.standardError = pipe
+            do { try p.run() } catch {
+                self?.stash { $0.pendingConnectError = error.localizedDescription }
+                return
+            }
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
             p.waitUntilExit()
+            // 0 = the switch was issued; a watch tick confirms we landed. Non-zero
+            // (network not found, keychain denied, …) surfaces immediately.
+            if p.terminationStatus != 0 {
+                let out = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+                self?.stash { $0.pendingConnectError = out.isEmpty ? "exit \(p.terminationStatus)" : out }
+            }
         }
         timeoutTimer?.invalidate()
         timeoutTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: false) { [weak self] _ in
-            self?.finishConnecting(success: false)
+            self?.finishConnecting(success: false, reason: "no confirmation after 20s — still on the old network?")
         }
     }
 
@@ -315,7 +331,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         spinnerTimer = t
     }
 
-    func finishConnecting(success: Bool) {
+    func finishConnecting(success: Bool, reason: String? = nil) {
         guard connecting != nil else { return }
         connecting = nil
         spinnerTimer?.invalidate(); spinnerTimer = nil
@@ -327,7 +343,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             statusItem.button?.image = NSImage(systemSymbolName: "xmark.circle", accessibilityDescription: "failed")
             statusItem.button?.image?.isTemplate = true
-            statusItem.button?.toolTip = "Couldn't switch — try again"
+            statusItem.button?.contentTintColor = nil
+            statusItem.button?.toolTip = "Couldn't switch: \(reason ?? "unknown")"
         }
     }
 

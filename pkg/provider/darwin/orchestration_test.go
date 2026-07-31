@@ -166,6 +166,27 @@ func TestConnectWrapsCommandError(t *testing.T) {
 	}
 }
 
+// networksetup exits 0 even when the join fails, printing the reason on stdout
+// (e.g. "Could not find network X."). Connect must treat non-empty output as a
+// failure, not silent success.
+func TestConnectDetectsStdoutFailure(t *testing.T) {
+	r := fakeRunner{fn: func(name string, args []string) ([]byte, error) {
+		switch {
+		case name == "networksetup" && len(args) > 0 && args[0] == "-listallhardwareports":
+			return []byte(hardwarePorts), nil
+		case name == "networksetup" && len(args) > 0 && args[0] == "-setairportnetwork":
+			return []byte("Could not find network HomeWiFi.\n"), nil
+		default:
+			return nil, fmt.Errorf("unexpected command: %s %v", name, args)
+		}
+	}}
+	p := newWithRunner(r)
+	err := p.Connect(context.Background(), "HomeWiFi")
+	if err == nil || !strings.Contains(err.Error(), "Could not find network") {
+		t.Fatalf("expected failure from non-empty stdout, got %v", err)
+	}
+}
+
 // pingStats runs ping and returns the parsed avg latency and stddev jitter.
 func TestPingStatsParsesSummary(t *testing.T) {
 	const pingOut = "PING 10.0.0.1 (10.0.0.1): 56 data bytes\n" +
