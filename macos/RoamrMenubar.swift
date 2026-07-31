@@ -128,6 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_: Notification) {
         setIcon(suggested: false, tip: "roamr — starting…")
+        infoMenu("Scanning…") // so the icon is clickable before the first tick lands
         guard let bin = WatchStream.resolveBinary() else {
             showError("roamr not found. Install: brew install --cask sourabh-khot65/tap/roamr")
             return
@@ -309,8 +310,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func showError(_ msg: String) {
         setIcon(suggested: false, tip: msg)
+        infoMenu(msg)
+    }
+
+    // A minimal menu: one disabled status line plus Quit. Used before the first
+    // tick ("Scanning…") and for errors, so the icon is always clickable.
+    func infoMenu(_ text: String) {
         let menu = NSMenu()
-        menu.addItem(disabled(msg))
+        menu.addItem(disabled(text))
         let quit = NSMenuItem(title: "Quit roamr", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
