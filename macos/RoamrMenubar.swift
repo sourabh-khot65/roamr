@@ -18,8 +18,9 @@ struct WireNetwork: Codable {
     let score: Int
     let smoothed: Double
     let current: Bool
+    let reasons: [String]?
     enum CodingKeys: String, CodingKey {
-        case ssid, band, score, smoothed, current
+        case ssid, band, score, smoothed, current, reasons
         case signalPct = "signal_pct"
     }
 }
@@ -222,14 +223,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         addQuit()
     }
 
-    // One aligned, read-only row: marker, SSID, signal bars, score, band.
-    // Monospaced so the columns line up regardless of SSID length.
+    // One aligned row: marker, SSID, signal bars, score, band. Monospaced so the
+    // columns line up; the score is coloured by quality, and each network's "why"
+    // hangs off it as a submenu.
     func row(for n: WireNetwork) -> NSMenuItem {
         let marker = n.current ? "●" : " "
-        let title = "\(marker) \(pad(n.ssid, 18))\(bars(n.signalPct))  \(lpad(String(score(n)), 3))  \(n.band)"
-        let item = disabled("")
-        item.attributedTitle = mono(title, color: n.current ? .secondaryLabelColor : .labelColor)
+        let s = score(n)
+        let base = n.current ? NSColor.secondaryLabelColor : NSColor.labelColor
+        let line = NSMutableAttributedString()
+        line.append(mono("\(marker) \(pad(n.ssid, 18))\(bars(n.signalPct))  ", color: base))
+        line.append(mono(lpad(String(s), 3), color: quality(s)))
+        line.append(mono("  \(n.band)", color: base))
+
+        let item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        item.attributedTitle = line
+        item.isEnabled = true // enabled so the reasons submenu opens on hover; no action = inert click
+
+        if let reasons = n.reasons, !reasons.isEmpty {
+            let sub = NSMenu()
+            for r in reasons { sub.addItem(disabled("•  \(r)")) }
+            item.submenu = sub
+        }
         return item
+    }
+
+    // Quality bands for the score colour: good / ok / poor.
+    func quality(_ s: Int) -> NSColor {
+        switch s {
+        case 85...: return .systemGreen
+        case 70..<85: return .systemYellow
+        default: return .systemRed
+        }
     }
 
     func mono(_ s: String, color: NSColor) -> NSAttributedString {

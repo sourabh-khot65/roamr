@@ -12,7 +12,7 @@ import (
 func testSample(durable bool, streak int) *engine.Sample {
 	best := engine.SmoothedRank{
 		Network:  model.Network{SSID: "Office-6E", Band: model.Band6, RSSI: -57, Saved: true},
-		Raw:      model.Score{Value: 95},
+		Raw:      model.Score{Value: 95, Reasons: []model.Reason{{Signal: "band", Text: "6 GHz — fast, uncongested"}}},
 		Smoothed: 94.2,
 	}
 	cur := engine.SmoothedRank{
@@ -78,6 +78,27 @@ func TestSuggestedFlag(t *testing.T) {
 	s.Best = s.Current
 	if TickEvent(1, s).Suggested {
 		t.Error("already on best: want suggested=false")
+	}
+}
+
+// Each network carries its "why" reasons so a consumer can explain the score
+// without re-deriving it.
+func TestTickEventIncludesReasons(t *testing.T) {
+	var buf bytes.Buffer
+	if err := WriteEvent(&buf, TickEvent(1, testSample(true, 3))); err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(buf.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	best := got["best"].(map[string]any)
+	reasons, ok := best["reasons"].([]any)
+	if !ok || len(reasons) == 0 {
+		t.Fatalf("best.reasons missing: %v", best["reasons"])
+	}
+	if reasons[0].(string) != "6 GHz — fast, uncongested" {
+		t.Fatalf("reasons[0] = %v, want the band reason", reasons[0])
 	}
 }
 

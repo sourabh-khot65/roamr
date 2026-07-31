@@ -23,12 +23,13 @@ const (
 // and decoupled from model.Network's internal field names, so refactoring the
 // engine does not silently change the contract.
 type wireNetwork struct {
-	SSID      string  `json:"ssid"`
-	Band      string  `json:"band"`
-	SignalPct int     `json:"signal_pct"`
-	Score     int     `json:"score"`
-	Smoothed  float64 `json:"smoothed"`
-	Current   bool    `json:"current"`
+	SSID      string   `json:"ssid"`
+	Band      string   `json:"band"`
+	SignalPct int      `json:"signal_pct"`
+	Score     int      `json:"score"`
+	Smoothed  float64  `json:"smoothed"`
+	Current   bool     `json:"current"`
+	Reasons   []string `json:"reasons,omitempty"` // the "why" behind the score
 }
 
 // wireSwitch is the temporal switch verdict for a tick.
@@ -60,6 +61,10 @@ func toWire(r *engine.SmoothedRank) *wireNetwork {
 	if r == nil {
 		return nil
 	}
+	reasons := make([]string, len(r.Raw.Reasons))
+	for i, rs := range r.Raw.Reasons {
+		reasons[i] = rs.Text
+	}
 	return &wireNetwork{
 		SSID:      r.Network.SSID,
 		Band:      string(r.Network.Band),
@@ -67,6 +72,7 @@ func toWire(r *engine.SmoothedRank) *wireNetwork {
 		Score:     r.Raw.Value,
 		Smoothed:  r.Smoothed,
 		Current:   r.Network.Current,
+		Reasons:   reasons,
 	}
 }
 
