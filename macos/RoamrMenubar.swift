@@ -86,7 +86,7 @@ final class WatchStream {
         p.terminationHandler = { [weak self] proc in
             let reason = (self?.stderr.split(separator: "\n").last).map(String.init)
                 ?? "roamr exited (code \(proc.terminationStatus))"
-            DispatchQueue.main.async { self?.onStop(reason) }
+            self?.onStop(reason)
         }
         process = p
         try? p.run()
@@ -99,6 +99,8 @@ final class WatchStream {
     }
 
     // Re-buffer stdout into whole NDJSON lines; a read may split or join them.
+    // onEvent/onStop fire on the background read queue — the AppDelegate marshals
+    // to the UI in a run-loop mode that survives menu tracking.
     private func consume(_ chunk: Data) {
         buffer.append(chunk)
         let newline = UInt8(ascii: "\n")
@@ -106,7 +108,7 @@ final class WatchStream {
             let line = buffer.subdata(in: buffer.startIndex..<idx)
             buffer.removeSubrange(buffer.startIndex...idx)
             guard !line.isEmpty, let ev = try? JSONDecoder().decode(WatchEvent.self, from: line) else { continue }
-            DispatchQueue.main.async { self.onEvent(ev) }
+            onEvent(ev)
         }
     }
 }
@@ -118,6 +120,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var stream: WatchStream?
     var binary: String?
 
+    // One persistent menu, mutated in place: reassigning statusItem.menu would not
+    // refresh a menu that is already open.
+    let menu = NSMenu()
+
+    // The stream delivers events on a background queue; we stash the newest under
+    // a lock and apply it from uiTimer, which runs in .common mode so updates land
+    // even while the menu is open (menu tracking blocks the default run-loop mode).
+    let lock = NSLock()
+    var pendingEvent: WatchEvent?
+    var pendingStop: String?
+    var uiTimer: Timer?
+
     // While connecting, the icon spins until a watch tick reports we've landed on
     // the target SSID (or the timeout fires). connecting holds that target.
     var connecting: String?
@@ -127,18 +141,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let spinnerFrames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
 
     func applicationDidFinishLaunching(_: Notification) {
+        menu.autoenablesItems = false
+        statusItem.menu = menu
         setIcon(suggested: false, tip: "roamr — starting…")
         infoMenu("Scanning…") // so the icon is clickable before the first tick lands
+        startUITimer()
         guard let bin = WatchStream.resolveBinary() else {
             showError("roamr not found. Install: brew install --cask sourabh-khot65/tap/roamr")
             return
         }
         binary = bin
         stream = WatchStream(
-            onEvent: { [weak self] ev in self?.handle(ev) },
-            onStop: { [weak self] reason in self?.showError("watch stopped: \(reason)") }
+            onEvent: { [weak self] ev in self?.stash { $0.pendingEvent = ev } },
+            onStop: { [weak self] reason in self?.stash { $0.pendingStop = reason } }
         )
         stream?.start(binary: bin)
+    }
+
+    // Store the newest event/stop under the lock; uiTimer applies it on the main
+    // thread. Only the latest tick matters, so an older pending one is superseded.
+    func stash(_ mutate: (AppDelegate) -> Void) {
+        lock.lock(); mutate(self); lock.unlock()
+    }
+
+    func startUITimer() {
+        let t = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in self?.drainPending() }
+        RunLoop.main.add(t, forMode: .common)
+        uiTimer = t
+    }
+
+    func drainPending() {
+        lock.lock()
+        let ev = pendingEvent; pendingEvent = nil
+        let stop = pendingStop; pendingStop = nil
+        lock.unlock()
+        if let ev = ev { handle(ev) }
+        if let stop = stop { showError("watch stopped: \(stop)") }
     }
 
     func handle(_ ev: WatchEvent) {
@@ -177,7 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func rebuildMenu(_ ev: WatchEvent) {
-        let menu = NSMenu()
+        menu.removeAllItems()
 
         if let cur = ev.current {
             menu.addItem(disabled("You're on \(cur.ssid) — score \(score(cur))"))
@@ -199,11 +237,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "Quit roamr", action: #selector(quit), keyEquivalent: "q")
-        quit.target = self
-        menu.addItem(quit)
-
-        statusItem.menu = menu
+        addQuit()
     }
 
     // One aligned row: marker, SSID, signal bars, score, band. Monospaced so the
@@ -316,12 +350,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // A minimal menu: one disabled status line plus Quit. Used before the first
     // tick ("Scanning…") and for errors, so the icon is always clickable.
     func infoMenu(_ text: String) {
-        let menu = NSMenu()
+        menu.removeAllItems()
         menu.addItem(disabled(text))
+        addQuit()
+    }
+
+    func addQuit() {
         let quit = NSMenuItem(title: "Quit roamr", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
-        statusItem.menu = menu
     }
 }
 
