@@ -151,27 +151,9 @@ func (p *Provider) Current(ctx context.Context) (*model.Network, error) {
 	return nil, nil // not connected
 }
 
-func (p *Provider) Connect(ctx context.Context, ssid string) error {
-	// Reject an SSID that could be misread as a networksetup flag.
-	if strings.HasPrefix(ssid, "-") {
-		return fmt.Errorf("refusing SSID that starts with '-': %q", ssid)
-	}
-	dev, err := p.device(ctx)
-	if err != nil {
-		return err
-	}
-	// Deliberately do NOT pass the password on the command line — argv is
-	// readable by other local processes (ps). For a network already in the
-	// preferred list, macOS connects using the stored Keychain credential.
-	if _, err := p.run.Run(ctx, "networksetup", "-setairportnetwork", dev, ssid); err != nil {
-		return fmt.Errorf("networksetup -setairportnetwork %q: %w", ssid, err)
-	}
-	return nil
-}
-
 func (p *Provider) Capabilities() model.Capabilities {
 	return model.Capabilities{
-		Scan: true, KnownNetworks: true, CurrentLink: true, Connect: true,
+		Scan: true, KnownNetworks: true, CurrentLink: true,
 		ChannelUtil:     true,
 		PHYMode:         false, // macwifi v1.0.0 does not report PHY mode
 		NeedsPermission: true,

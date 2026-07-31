@@ -22,7 +22,7 @@ how the code is organised and why.
 
 ```
 cmd/roamr            entry point (main)
-  └─ internal/cli    command dispatch (recommend/current/list/connect)
+  └─ internal/cli    command dispatch (recommend/current/list/watch)
        └─ internal/render   table | json | --why
             └─ pkg/engine   orchestrate: scan -> enrich -> score -> rank
                  ├─ pkg/score    weighted quality score + reasons (pure fn)
@@ -44,7 +44,6 @@ type NetworkProvider interface {
     Scan(ctx) ([]Network, error)          // passive; never disconnects
     KnownNetworks(ctx) ([]SavedNetwork, error)
     Current(ctx) (*Network, error)        // live link metrics where supported
-    Connect(ctx, ssid) error              // may be ErrUnsupported
     Capabilities() Capabilities
 }
 ```

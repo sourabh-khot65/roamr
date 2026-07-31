@@ -11,13 +11,12 @@ import (
 	"github.com/sourabh-khot65/roamr/pkg/model"
 )
 
-// ErrUnsupported is returned by methods a platform cannot perform (e.g. Connect
-// where we deliberately do not implement switching yet).
+// ErrUnsupported is returned by methods a platform cannot perform.
 var ErrUnsupported = errors.New("not supported on this platform")
 
-// NetworkProvider is everything the core needs from an operating system.
-// Implementations must be safe to call without a network connection where
-// possible (Scan is passive and must never disconnect the user).
+// NetworkProvider is everything the core needs from an operating system. roamr
+// is purely advisory: it reads what the OS knows and never changes the active
+// connection, so there is no Connect — every method is read-only and passive.
 type NetworkProvider interface {
 	// Scan returns the networks currently visible to the radio. Passive — it
 	// must not change the active connection.
@@ -29,9 +28,6 @@ type NetworkProvider interface {
 	// Current returns the network we are connected to now, with live link
 	// metrics filled in where the platform supports it. nil if disconnected.
 	Current(ctx context.Context) (*model.Network, error)
-
-	// Connect switches to ssid. May return ErrUnsupported.
-	Connect(ctx context.Context, ssid string) error
 
 	// Capabilities reports which data this provider can supply.
 	Capabilities() model.Capabilities

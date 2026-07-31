@@ -63,7 +63,6 @@ type Capabilities struct {
 	Scan            bool
 	KnownNetworks   bool
 	CurrentLink     bool // can report latency/jitter for the current network
-	Connect         bool
 	ChannelUtil     bool // can supply CoChannelAPs / congestion
 	PHYMode         bool
 	NeedsPermission bool   // e.g. macOS Location Services

@@ -47,11 +47,9 @@ func (p *Provider) Current(ctx context.Context) (*model.Network, error) {
 	}, nil
 }
 
-func (p *Provider) Connect(ctx context.Context, ssid string) error { return nil }
-
 func (p *Provider) Capabilities() model.Capabilities {
 	return model.Capabilities{
-		Scan: true, KnownNetworks: true, CurrentLink: true, Connect: true,
+		Scan: true, KnownNetworks: true, CurrentLink: true,
 		ChannelUtil: true, PHYMode: true, Notes: "mock/demo data — no real hardware.",
 	}
 }

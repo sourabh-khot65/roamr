@@ -38,11 +38,10 @@ func (f *fakeProvider) KnownNetworks(context.Context) ([]model.SavedNetwork, err
 }
 
 func (f *fakeProvider) Current(context.Context) (*model.Network, error) { return f.current, nil }
-func (f *fakeProvider) Connect(context.Context, string) error           { return nil }
 func (f *fakeProvider) Capabilities() model.Capabilities                { return f.caps }
 
 func fullCaps() model.Capabilities {
-	return model.Capabilities{Scan: true, KnownNetworks: true, ChannelUtil: true, PHYMode: true, CurrentLink: true, Connect: true}
+	return model.Capabilities{Scan: true, KnownNetworks: true, ChannelUtil: true, PHYMode: true, CurrentLink: true}
 }
 
 // A band-steering AP that broadcasts one SSID on both bands shows up as two scan
