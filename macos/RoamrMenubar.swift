@@ -1,12 +1,11 @@
 import Cocoa
-import CoreLocation
-import CoreWLAN
 
-// roamr menu-bar app. A thin presentation layer over the roamr CLI: it spawns
-// `roamr watch --json` and renders the stream. All scoring, smoothing and
-// switch logic stay in the Go binary (see internal/render/watchjson.go). Click
-// the icon for the ranked list; the icon flips to an alert glyph when a network
-// is durably better than the one you're on.
+// roamr menu-bar app. A thin, read-only presentation layer over the roamr CLI:
+// it spawns `roamr watch --json` and renders the smoothed, ranked view. It never
+// touches your connection — it tells you which saved network is best and nudges
+// when something is durably better; you switch from the macOS Wi-Fi menu. (macOS
+// gates Wi-Fi switching behind Location permission, which roamr deliberately does
+// not ask for.) All scoring/hysteresis lives in the Go engine.
 
 // ── Wire model: mirrors the watch --json contract (schema 1) ──────────────
 
@@ -36,7 +35,7 @@ struct WatchEvent: Codable {
     let message: String?
 }
 
-// ── Stream: `roamr watch --json` → decoded events on the main queue ───────
+// ── Stream: `roamr watch --json` → decoded events ─────────────────────────
 
 final class WatchStream {
     private var process: Process?
@@ -115,16 +114,11 @@ final class WatchStream {
     }
 }
 
-// ── App: the menu-bar item, rebuilt each tick ─────────────────────────────
+// ── App: the menu-bar item, rebuilt live each tick ────────────────────────
 
-final class AppDelegate: NSObject, NSApplicationDelegate, CLLocationManagerDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate {
     let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     var stream: WatchStream?
-    var binary: String?
-
-    // CoreWLAN can only read network names (needed to switch) when the app has
-    // Location permission, so we request it on launch.
-    let locationManager = CLLocationManager()
 
     // One persistent menu, mutated in place: reassigning statusItem.menu would not
     // refresh a menu that is already open.
@@ -136,20 +130,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CLLocationManagerDeleg
     let lock = NSLock()
     var pendingEvent: WatchEvent?
     var pendingStop: String?
-    var pendingConnectError: String?
     var uiTimer: Timer?
 
-    // While connecting, the icon spins until a watch tick reports we've landed on
-    // the target SSID (or the timeout fires). connecting holds that target.
-    var connecting: String?
-    var spinnerTimer: Timer?
-    var timeoutTimer: Timer?
-    var spinnerIndex = 0
-    let spinnerFrames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
-
     func applicationDidFinishLaunching(_: Notification) {
-        locationManager.delegate = self
-        locationManager.requestWhenInUseAuthorization()
         menu.autoenablesItems = false
         statusItem.menu = menu
         setIcon(suggested: false, tip: "roamr — starting…")
@@ -159,7 +142,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CLLocationManagerDeleg
             showError("roamr not found. Install: brew install --cask sourabh-khot65/tap/roamr")
             return
         }
-        binary = bin
         stream = WatchStream(
             onEvent: { [weak self] ev in self?.stash { $0.pendingEvent = ev } },
             onStop: { [weak self] reason in self?.stash { $0.pendingStop = reason } }
@@ -183,9 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CLLocationManagerDeleg
         lock.lock()
         let ev = pendingEvent; pendingEvent = nil
         let stop = pendingStop; pendingStop = nil
-        let connErr = pendingConnectError; pendingConnectError = nil
         lock.unlock()
-        if let connErr = connErr { finishConnecting(success: false, reason: connErr) }
         if let ev = ev { handle(ev) }
         if let stop = stop { showError("watch stopped: \(stop)") }
     }
@@ -196,17 +176,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CLLocationManagerDeleg
             return
         }
         if ev.event == "scan_error" {
-            if connecting == nil { setIcon(suggested: false, tip: "scan error: \(ev.message ?? "unknown")") }
+            setIcon(suggested: false, tip: "scan error: \(ev.message ?? "unknown")")
             return
         }
         guard ev.event == "tick" else { return }
-
-        // Mid-switch: the spinner owns the icon until we land on the target.
-        if let target = connecting {
-            if ev.current?.ssid == target { finishConnecting(success: true) }
-            return
-        }
-
         let suggested = ev.suggested ?? false
         let tip = ev.current.map { "On \($0.ssid) — score \(score($0))" } ?? "Not connected"
         setIcon(suggested: suggested, tip: tip)
@@ -214,8 +187,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CLLocationManagerDeleg
     }
 
     // A gauge (quality meter) — distinct from the system WiFi glyph next to it,
-    // and on-theme for a tool that scores networks. Orange tint is the only
-    // state that matters: something durably better is here.
+    // and on-theme for a tool that scores networks. Orange tint is the only state
+    // that matters: something durably better is here.
     func setIcon(suggested: Bool, tip: String) {
         guard let button = statusItem.button else { return }
         button.image = NSImage(systemSymbolName: "gauge.medium", accessibilityDescription: "roamr")
@@ -235,10 +208,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CLLocationManagerDeleg
         }
 
         if ev.suggested == true, let best = ev.best {
-            let item = NSMenuItem(title: "", action: #selector(connect(_:)), keyEquivalent: "")
-            item.attributedTitle = mono("→  Switch to \(best.ssid) — clearly better", color: .systemOrange)
-            item.target = self
-            item.representedObject = best.ssid
+            let item = disabled("")
+            item.attributedTitle = mono("→  \(best.ssid) is clearly better — switch from the Wi-Fi menu", color: .systemOrange)
             menu.addItem(item)
         }
 
@@ -251,15 +222,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CLLocationManagerDeleg
         addQuit()
     }
 
-    // One aligned row: marker, SSID, signal bars, score, band. Monospaced so the
-    // columns line up regardless of SSID length.
+    // One aligned, read-only row: marker, SSID, signal bars, score, band.
+    // Monospaced so the columns line up regardless of SSID length.
     func row(for n: WireNetwork) -> NSMenuItem {
         let marker = n.current ? "●" : " "
         let title = "\(marker) \(pad(n.ssid, 18))\(bars(n.signalPct))  \(lpad(String(score(n)), 3))  \(n.band)"
-        let item = NSMenuItem(title: "", action: #selector(connect(_:)), keyEquivalent: "")
+        let item = disabled("")
         item.attributedTitle = mono(title, color: n.current ? .secondaryLabelColor : .labelColor)
-        item.target = self
-        item.representedObject = n.ssid
         return item
     }
 
@@ -289,97 +258,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CLLocationManagerDeleg
         s.count >= w ? s : String(repeating: " ", count: w - s.count) + s
     }
 
-    // Switching is user-initiated (an explicit click), so it doesn't break
-    // roamr's passive default. Shells out to the same CLI, then spins until a
-    // watch tick confirms we're on the target (or the timeout gives up).
-    @objc func connect(_ sender: NSMenuItem) {
-        guard let ssid = sender.representedObject as? String else { return }
-        connecting = ssid
-        startSpinner(ssid)
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            if let err = self?.join(ssid) {
-                self?.stash { $0.pendingConnectError = err }
-            }
-            // success: a watch tick confirms we've landed and stops the spinner.
-        }
-        timeoutTimer?.invalidate()
-        timeoutTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: false) { [weak self] _ in
-            self?.finishConnecting(success: false, reason: "no confirmation after 20s — still on the old network?")
-        }
-    }
-
-    // Join via CoreWLAN so the join happens in-process using the Keychain
-    // credential — nothing on the command line. Returns an error message, or nil
-    // on success. `networksetup` can't do this on modern macOS (it won't apply
-    // the stored password), which is why roamr's CLI connect fails with -3900.
-    func join(_ ssid: String) -> String? {
-        guard let iface = CWWiFiClient.shared().interface() else { return "no Wi-Fi interface" }
-        do {
-            // A named scan yields a CWNetwork to associate to (needs Location).
-            let found = try iface.scanForNetworks(withName: ssid)
-            guard let net = found.first(where: { $0.ssid == ssid }) ?? found.first else {
-                return "network \(ssid) not found in scan (Location permission granted?)"
-            }
-            // nil password → CoreWLAN uses the stored Keychain credential.
-            try iface.associate(to: net, password: nil)
-            return nil
-        } catch {
-            return error.localizedDescription
-        }
-    }
-
-    // CLLocationManagerDelegate — required for the authorization request to be
-    // delivered; no action needed on change.
-    func locationManagerDidChangeAuthorization(_: CLLocationManager) {}
-
-    func startSpinner(_ ssid: String) {
-        spinnerIndex = 0
-        statusItem.button?.image = nil
-        statusItem.button?.contentTintColor = nil
-        statusItem.button?.title = spinnerFrames[0] // paint the first frame now, no dead beat
-        statusItem.button?.toolTip = "Switching to \(ssid)…"
-        spinnerTimer?.invalidate()
-        let t = Timer(timeInterval: 0.08, repeats: true) { [weak self] _ in
-            guard let self = self, let button = self.statusItem.button else { return }
-            self.spinnerIndex = (self.spinnerIndex + 1) % self.spinnerFrames.count
-            button.title = self.spinnerFrames[self.spinnerIndex]
-        }
-        // .common so it keeps animating during menu/event tracking, not just idle.
-        RunLoop.main.add(t, forMode: .common)
-        spinnerTimer = t
-    }
-
-    func finishConnecting(success: Bool, reason: String? = nil) {
-        guard connecting != nil else { return }
-        connecting = nil
-        spinnerTimer?.invalidate(); spinnerTimer = nil
-        timeoutTimer?.invalidate(); timeoutTimer = nil
-        statusItem.button?.title = ""
-        if success {
-            // The next tick restores the gauge and the menu (● on the new network).
-            setIcon(suggested: false, tip: "Switched")
-        } else {
-            statusItem.button?.image = NSImage(systemSymbolName: "xmark.circle", accessibilityDescription: "failed")
-            statusItem.button?.image?.isTemplate = true
-            statusItem.button?.contentTintColor = nil
-            statusItem.button?.toolTip = "Couldn't switch: \(reason ?? "unknown")"
-        }
-    }
-
     @objc func quit() {
         stream?.stop()
         NSApp.terminate(nil)
     }
 
+    // A disabled (non-clickable) item. With menu.autoenablesItems = false these
+    // render at full colour but do nothing on click — the menu is informational.
     func disabled(_ title: String) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         item.isEnabled = false
         return item
-    }
-
-    func showError(_ msg: String) {
-        setIcon(suggested: false, tip: msg)
-        infoMenu(msg)
     }
 
     // A minimal menu: one disabled status line plus Quit. Used before the first
@@ -394,6 +283,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CLLocationManagerDeleg
         let quit = NSMenuItem(title: "Quit roamr", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
+    }
+
+    func showError(_ msg: String) {
+        setIcon(suggested: false, tip: msg)
+        infoMenu(msg)
     }
 }
 
