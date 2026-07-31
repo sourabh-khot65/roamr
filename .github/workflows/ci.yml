@@ -20,3 +20,11 @@ jobs:
       - run: go build ./...
       - run: go vet ./...
       - run: go test ./...
+
+  # Compile the macOS menubar app so it can't silently break. swiftc ships with
+  # the runner's Command Line Tools; no Xcode project needed.
+  menubar:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash macos/build.sh
