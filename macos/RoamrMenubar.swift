@@ -1,4 +1,5 @@
 import Cocoa
+import ServiceManagement
 
 // roamr menu-bar app. A thin, read-only presentation layer over the roamr CLI:
 // it spawns `roamr watch --json` and renders the smoothed, ranked view. It never
@@ -133,6 +134,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var pendingStop: String?
     var uiTimer: Timer?
 
+    // Staleness: if no tick lands for a while the process may be wedged, so we
+    // mute the icon and banner the menu rather than show a silently-old reading.
+    var latest: WatchEvent?
+    var lastTick: Date?
+    var staleShown = false
+    let staleAfter: TimeInterval = 25 // ~2.5x the 10s sample interval
+
     func applicationDidFinishLaunching(_: Notification) {
         menu.autoenablesItems = false
         statusItem.menu = menu
@@ -169,6 +177,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lock.unlock()
         if let ev = ev { handle(ev) }
         if let stop = stop { showError("watch stopped: \(stop)") }
+        checkStale()
+    }
+
+    // Detect a wedged stream (process alive but not ticking) and flag it once.
+    func checkStale() {
+        guard !staleShown, let last = lastTick, let ev = latest else { return }
+        if Date().timeIntervalSince(last) > staleAfter {
+            staleShown = true
+            setIcon(suggested: false, stale: true, tip: "roamr — no update recently (stream stalled?)")
+            rebuildMenu(ev, stale: true)
+        }
     }
 
     func handle(_ ev: WatchEvent) {
@@ -181,37 +200,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         guard ev.event == "tick" else { return }
+        latest = ev
+        lastTick = Date()
+        staleShown = false
         let suggested = ev.suggested ?? false
         let tip = ev.current.map { "On \($0.ssid) — score \(score($0))" } ?? "Not connected"
         setIcon(suggested: suggested, tip: tip)
-        rebuildMenu(ev)
+        rebuildMenu(ev, stale: false)
     }
 
     // A gauge (quality meter) — distinct from the system WiFi glyph next to it,
-    // and on-theme for a tool that scores networks. Orange tint is the only state
-    // that matters: something durably better is here.
-    func setIcon(suggested: Bool, tip: String) {
+    // and on-theme for a tool that scores networks. Orange = something durably
+    // better is here; grey = the reading is stale.
+    func setIcon(suggested: Bool, stale: Bool = false, tip: String) {
         guard let button = statusItem.button else { return }
         button.image = NSImage(systemSymbolName: "gauge.medium", accessibilityDescription: "roamr")
             ?? NSImage(systemSymbolName: "gauge", accessibilityDescription: "roamr")
         button.image?.isTemplate = true
-        button.contentTintColor = suggested ? .systemOrange : nil
+        button.contentTintColor = stale ? .systemGray : (suggested ? .systemOrange : nil)
         button.toolTip = tip
     }
 
-    func rebuildMenu(_ ev: WatchEvent) {
+    func rebuildMenu(_ ev: WatchEvent, stale: Bool) {
         menu.removeAllItems()
 
+        if stale {
+            let w = disabled("")
+            w.attributedTitle = mono("⚠  data may be stale — stream stalled", color: .systemGray)
+            menu.addItem(w)
+            menu.addItem(.separator())
+        }
+
+        // The two decision points get their "why" inline: why you're on this one,
+        // and (if suggested) why the challenger is better.
         if let cur = ev.current {
             menu.addItem(disabled("You're on \(cur.ssid) — score \(score(cur))"))
+            addReasons(cur.reasons)
         } else {
             menu.addItem(disabled("Not connected"))
         }
 
         if ev.suggested == true, let best = ev.best {
+            menu.addItem(.separator())
             let item = disabled("")
             item.attributedTitle = mono("→  \(best.ssid) is clearly better — switch from the Wi-Fi menu", color: .systemOrange)
             menu.addItem(item)
+            addReasons(best.reasons)
         }
 
         menu.addItem(.separator())
@@ -220,7 +254,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         menu.addItem(.separator())
-        addQuit()
+        addFooter()
+    }
+
+    // Indented, dimmed "why" lines under a headline network.
+    func addReasons(_ reasons: [String]?) {
+        for r in reasons ?? [] {
+            menu.addItem(disabled("     – \(r)"))
+        }
     }
 
     // One aligned row: marker, SSID, signal bars, score, band. Monospaced so the
@@ -300,13 +341,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func infoMenu(_ text: String) {
         menu.removeAllItems()
         menu.addItem(disabled(text))
-        addQuit()
+        menu.addItem(.separator())
+        addFooter()
     }
 
-    func addQuit() {
+    // Footer: the launch-at-login toggle (checkmark reflects the current state)
+    // plus Quit.
+    func addFooter() {
+        let login = NSMenuItem(title: "Open at login", action: #selector(toggleLogin), keyEquivalent: "")
+        login.target = self
+        login.state = (SMAppService.mainApp.status == .enabled) ? .on : .off
+        menu.addItem(login)
+
         let quit = NSMenuItem(title: "Quit roamr", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
+    }
+
+    @objc func toggleLogin() {
+        do {
+            if SMAppService.mainApp.status == .enabled {
+                try SMAppService.mainApp.unregister()
+            } else {
+                try SMAppService.mainApp.register()
+            }
+        } catch {
+            statusItem.button?.toolTip = "Open at login failed: \(error.localizedDescription)"
+        }
     }
 
     func showError(_ msg: String) {
