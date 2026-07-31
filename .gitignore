@@ -15,3 +15,6 @@
 
 # Local tooling (not part of the project)
 .mcp.json
+
+# macOS menubar build artifact
+macos/Roamr.app/
