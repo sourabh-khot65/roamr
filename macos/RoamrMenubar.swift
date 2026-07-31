@@ -1,4 +1,6 @@
 import Cocoa
+import CoreLocation
+import CoreWLAN
 
 // roamr menu-bar app. A thin presentation layer over the roamr CLI: it spawns
 // `roamr watch --json` and renders the stream. All scoring, smoothing and
@@ -115,10 +117,14 @@ final class WatchStream {
 
 // ── App: the menu-bar item, rebuilt each tick ─────────────────────────────
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, CLLocationManagerDelegate {
     let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     var stream: WatchStream?
     var binary: String?
+
+    // CoreWLAN can only read network names (needed to switch) when the app has
+    // Location permission, so we request it on launch.
+    let locationManager = CLLocationManager()
 
     // One persistent menu, mutated in place: reassigning statusItem.menu would not
     // refresh a menu that is already open.
@@ -142,6 +148,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let spinnerFrames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
 
     func applicationDidFinishLaunching(_: Notification) {
+        locationManager.delegate = self
+        locationManager.requestWhenInUseAuthorization()
         menu.autoenablesItems = false
         statusItem.menu = menu
         setIcon(suggested: false, tip: "roamr — starting…")
@@ -285,34 +293,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // roamr's passive default. Shells out to the same CLI, then spins until a
     // watch tick confirms we're on the target (or the timeout gives up).
     @objc func connect(_ sender: NSMenuItem) {
-        guard let ssid = sender.representedObject as? String, let bin = binary else { return }
+        guard let ssid = sender.representedObject as? String else { return }
         connecting = ssid
         startSpinner(ssid)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: bin)
-            p.arguments = ["connect", ssid]
-            let pipe = Pipe()
-            p.standardOutput = pipe
-            p.standardError = pipe
-            do { try p.run() } catch {
-                self?.stash { $0.pendingConnectError = error.localizedDescription }
-                return
+            if let err = self?.join(ssid) {
+                self?.stash { $0.pendingConnectError = err }
             }
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            p.waitUntilExit()
-            // 0 = the switch was issued; a watch tick confirms we landed. Non-zero
-            // (network not found, keychain denied, …) surfaces immediately.
-            if p.terminationStatus != 0 {
-                let out = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-                self?.stash { $0.pendingConnectError = out.isEmpty ? "exit \(p.terminationStatus)" : out }
-            }
+            // success: a watch tick confirms we've landed and stops the spinner.
         }
         timeoutTimer?.invalidate()
         timeoutTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: false) { [weak self] _ in
             self?.finishConnecting(success: false, reason: "no confirmation after 20s — still on the old network?")
         }
     }
+
+    // Join via CoreWLAN so the join happens in-process using the Keychain
+    // credential — nothing on the command line. Returns an error message, or nil
+    // on success. `networksetup` can't do this on modern macOS (it won't apply
+    // the stored password), which is why roamr's CLI connect fails with -3900.
+    func join(_ ssid: String) -> String? {
+        guard let iface = CWWiFiClient.shared().interface() else { return "no Wi-Fi interface" }
+        do {
+            // A named scan yields a CWNetwork to associate to (needs Location).
+            let found = try iface.scanForNetworks(withName: ssid)
+            guard let net = found.first(where: { $0.ssid == ssid }) ?? found.first else {
+                return "network \(ssid) not found in scan (Location permission granted?)"
+            }
+            // nil password → CoreWLAN uses the stored Keychain credential.
+            try iface.associate(to: net, password: nil)
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    // CLLocationManagerDelegate — required for the authorization request to be
+    // delivered; no action needed on change.
+    func locationManagerDidChangeAuthorization(_: CLLocationManager) {}
 
     func startSpinner(_ ssid: String) {
         spinnerIndex = 0
