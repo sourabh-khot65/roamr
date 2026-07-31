@@ -6,10 +6,10 @@ checklist — you should not need to touch the engine, scorer, CLI or renderers.
 ## Add a new OS (e.g. FreeBSD)
 
 1. Create `pkg/provider/freebsd/freebsd.go` with a `Provider` type that
-   implements all five `NetworkProvider` methods. Return real data where you can
+   implements all four `NetworkProvider` methods. Return real data where you can
    and `provider.ErrUnsupported` where you cannot.
 2. Fill in `Capabilities()` honestly — set only the flags your data source can
-   actually back (`Scan`, `KnownNetworks`, `CurrentLink`, `Connect`,
+   actually back (`Scan`, `KnownNetworks`, `CurrentLink`,
    `ChannelUtil`, `PHYMode`, `NeedsPermission`).
 3. Add a build-tagged constructor `pkg/provider/provider_freebsd.go`:
    ```go

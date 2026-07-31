@@ -27,7 +27,6 @@ Usage:
   roamr list               list known networks and their scores
   roamr watch              sample continuously; suggest switches only when durable
   roamr speedtest          measure real download speed of the current network
-  roamr connect <ssid>     switch to a network
 
 Flags:
   --why         explain the reasons behind each score
@@ -56,8 +55,6 @@ func Run(args []string, version string) int {
 			return cmdWatch(args[1:])
 		case "speedtest", "speed":
 			return cmdSpeedtest(args[1:])
-		case "connect":
-			return cmdConnect(args[1:])
 		}
 	}
 	return cmdRecommend(args)
@@ -123,21 +120,6 @@ func cmdCurrent(args []string) int {
 	}
 	fmt.Printf("%s  %d%%  %s  %s  latency %.0fms jitter %.1fms\n",
 		cur.SSID, cur.SignalPct(), cur.Band, cur.PHYMode, cur.LatencyMS, cur.JitterMS)
-	return 0
-}
-
-func cmdConnect(args []string) int {
-	f, rest := parseCommon("roamr connect", args)
-	if len(rest) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: roamr connect <ssid>")
-		return 2
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), cmdTimeout)
-	defer cancel()
-	if err := pick(f.demo).Connect(ctx, rest[0]); err != nil {
-		return fail(err)
-	}
-	fmt.Printf("Connecting to %s…\n", rest[0])
 	return 0
 }
 

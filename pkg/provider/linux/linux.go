@@ -5,7 +5,6 @@
 //	Scan          -> nmcli -t -f ACTIVE,SSID,BSSID,SIGNAL,FREQ,CHAN,SECURITY dev wifi list
 //	KnownNetworks -> nmcli -t -f NAME,TYPE con show
 //	Current       -> the ACTIVE row from Scan + ping to the default-route gateway
-//	Connect       -> nmcli con up id <ssid>
 //
 // nmcli reports SIGNAL as a 0–100 quality percentage; we map it to dBm as the
 // inverse of model.SignalPct. PHY mode is not exposed, so Capabilities reports
@@ -17,8 +16,6 @@ package linux
 
 import (
 	"context"
-	"fmt"
-	"strings"
 
 	"github.com/sourabh-khot65/roamr/pkg/model"
 	"github.com/sourabh-khot65/roamr/pkg/provider/internal/sys"
@@ -86,23 +83,11 @@ func (p *Provider) pingStats(ctx context.Context, host string) (avg, jitter floa
 	return parsePing(string(out))
 }
 
-func (p *Provider) Connect(ctx context.Context, ssid string) error {
-	// Guard against an SSID that nmcli could misread as an option.
-	if strings.HasPrefix(ssid, "-") {
-		return fmt.Errorf("refusing SSID that starts with '-': %q", ssid)
-	}
-	if _, err := p.run.Run(ctx, "nmcli", "con", "up", "id", ssid); err != nil {
-		return fmt.Errorf("nmcli con up %q: %w", ssid, err)
-	}
-	return nil
-}
-
 func (p *Provider) Capabilities() model.Capabilities {
 	return model.Capabilities{
 		Scan:          true,
 		KnownNetworks: true,
 		CurrentLink:   true,
-		Connect:       true,
 		ChannelUtil:   true,
 		PHYMode:       false, // nmcli does not expose PHY mode directly
 		Notes:         "uses nmcli (NetworkManager); iw fallback planned.",

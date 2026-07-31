@@ -80,10 +80,13 @@ and "actually good" is the whole point of roamr.
 | `roamr list` | list known networks and their scores |
 | `roamr watch` | sample continuously; suggest a switch only when one is *durably* better |
 | `roamr speedtest` | measure real download throughput of the network you're on |
-| `roamr connect <ssid>` | switch to a network |
 
 Flags: `--why` (explain scores), `--json` (machine-readable), `--demo` (no hardware),
 `--interval` / `--samples` (for `watch`).
+
+roamr is advisory: it reads what your OS knows and never changes your
+connection. It tells you which saved network is best; you switch from your OS's
+Wi-Fi menu.
 
 `watch` smooths each network's score over time (EMA) and only flags a switch
 when a challenger beats your current network by a clear margin for several

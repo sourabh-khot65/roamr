@@ -5,7 +5,6 @@
 //	Scan          -> `netsh wlan show networks mode=bssid`
 //	KnownNetworks -> `netsh wlan show profiles`
 //	Current       -> `netsh wlan show interfaces` + ping to the gateway
-//	Connect       -> `netsh wlan connect name=<ssid>`
 //
 // Parsing is locale-sensitive; tests should run against fixtures in testdata/.
 package windows
@@ -35,16 +34,11 @@ func (p *Provider) Current(ctx context.Context) (*model.Network, error) {
 	return nil, errTODO
 }
 
-func (p *Provider) Connect(ctx context.Context, ssid string) error {
-	return errTODO
-}
-
 func (p *Provider) Capabilities() model.Capabilities {
 	return model.Capabilities{
 		Scan:          true,
 		KnownNetworks: true,
 		CurrentLink:   true,
-		Connect:       true,
 		ChannelUtil:   true,
 		PHYMode:       true,
 		Notes:         "uses netsh; output parsing is locale-sensitive.",
