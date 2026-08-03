@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://sourabh-khot65.github.io/roamr/sitemap.xml
