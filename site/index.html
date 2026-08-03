@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>roamr(1) — find the best WiFi where you are</title>
 <meta name="description" content="A CLI that scores your saved WiFi networks and tells you which to use, and why. Full bars ≠ good.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230b0e13'/><text x='50' y='74' font-size='66' font-family='monospace' fill='%23e0913c' text-anchor='middle'>r</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230b0e13'/><g fill='%23e0913c'><rect x='18' y='66' width='13' height='16' rx='2'/><rect x='37' y='54' width='13' height='28' rx='2'/><rect x='56' y='42' width='13' height='40' rx='2'/><rect x='75' y='30' width='13' height='52' rx='2'/></g></svg>">
 <meta property="og:title" content="roamr — find the best WiFi where you are">
 <meta property="og:description" content="A CLI that scores your saved WiFi networks and tells you which to use, and why. Full bars ≠ good.">
 <meta property="og:type" content="website">
@@ -33,7 +33,7 @@
   .strip{display:flex; justify-content:space-between; color:var(--dim); font-size:12.5px; letter-spacing:.02em;}
   .strip b{color:var(--dim); font-weight:400;}
 
-  .banner{color:var(--amber); font-size:clamp(9px,2.1vw,15px); line-height:1.15; margin:22px 0 6px;}
+  .banner{color:var(--amber); font-size:clamp(7px,1.7vw,13px); line-height:1.15; margin:22px 0 6px; overflow-x:auto;}
   .tagline{color:var(--fg); margin:0 0 4px;}
   .tagline .k{color:var(--fg); font-weight:700;}
 
@@ -81,11 +81,11 @@
 
   <div class="strip"><span>ROAMR(1)</span><span>WiFi&nbsp;Picker&nbsp;Manual</span><span>ROAMR(1)</span></div>
 
-<pre class="banner">██████    █████    █████   ██   ██  ██████
-██   ██  ██   ██  ██   ██  ███ ███  ██   ██
-██████   ██   ██  ███████  ██ █ ██  ██████
-██  ██   ██   ██  ██   ██  ██   ██  ██  ██
-██   ██   █████   ██   ██  ██   ██  ██   ██</pre>
+<pre class="banner">         ██   ██████    █████    █████   ██   ██  ██████
+      ██ ██   ██   ██  ██   ██  ██   ██  ███ ███  ██   ██
+   ██ ██ ██   ██████   ██   ██  ███████  ██ █ ██  ██████
+██ ██ ██ ██   ██  ██   ██   ██  ██   ██  ██   ██  ██  ██
+██ ██ ██ ██   ██   ██   █████   ██   ██  ██   ██  ██   ██</pre>
   <p class="tagline">find the best WiFi where you are — <span class="k">full bars ≠ good</span></p>
 
   <section class="man">
