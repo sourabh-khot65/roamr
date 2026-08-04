@@ -19,6 +19,14 @@ import (
 // Every Wlan* function returns a DWORD (0 == ERROR_SUCCESS); out-params return
 // heap memory that must be released with WlanFreeMemory. See
 // docs/adr/0004-windows-native-wifi-api.md.
+//
+// Calls use (*LazyProc).Call with uintptr(unsafe.Pointer(&x)) arguments. The
+// formal unsafe.Pointer keepalive rule is specified for the syscall assembly
+// entry points; with Call the referenced locals stay live because they are read
+// after the call returns, and Go's collector does not move heap objects — so
+// this is safe under the current runtime. If Go ever adopts a moving collector,
+// these sites must switch to syscall.SyscallN(proc.Addr(), …) with the pointer
+// conversions inline in the call.
 
 var (
 	wlanapi                   = syscall.NewLazyDLL("wlanapi.dll")
@@ -38,10 +46,12 @@ const (
 	interfaceStateConnected = 1
 	opcodeCurrentConnection = 7
 	scanWait                = 4 * time.Second // Windows logo requirement: scan completes in ≤4s
+	errorInvalidState       = 5023            // ERROR_INVALID_STATE: interface not connected
 )
 
-// --- C struct layouts (x64). Field order and padding mirror the Windows SDK
-// headers exactly; see ADR-0004 and the verified layout notes. ---
+// --- C struct layouts (64-bit; amd64 and arm64 share the LLP64 layout). Field
+// order and padding mirror the Windows SDK headers exactly; see ADR-0004 and
+// the verified layout notes. ---
 
 type guid struct {
 	Data1 uint32
@@ -147,7 +157,7 @@ type wlanConnectionAttributes struct {
 
 // Compile-time layout assertions. These are constant expressions evaluated when
 // the package is built for Windows: if a struct's size or a field's offset
-// drifts from the documented C ABI (x64), the difference becomes a negative
+// drifts from the documented C ABI (64-bit), the difference becomes a negative
 // uintptr constant and the build fails here rather than corrupting reads at
 // runtime — the check the missing on-hardware test cannot provide.
 const (
@@ -174,6 +184,15 @@ const (
 	_ = 532 - unsafe.Sizeof(wlanInterfaceInfo{})
 	_ = unsafe.Sizeof(wlanProfileInfo{}) - 516
 	_ = 516 - unsafe.Sizeof(wlanProfileInfo{})
+
+	// The flexible-array list headers: their first element must sit at offset 8
+	// (two uint32s), since entries are read via &list.Entries[0] + i*size.
+	_ = unsafe.Offsetof(wlanBSSList{}.Entries) - 8
+	_ = 8 - unsafe.Offsetof(wlanBSSList{}.Entries)
+	_ = unsafe.Offsetof(wlanProfileInfoList{}.ProfileInfo) - 8
+	_ = 8 - unsafe.Offsetof(wlanProfileInfoList{}.ProfileInfo)
+	_ = unsafe.Offsetof(wlanInterfaceInfoList{}.InterfaceInfo) - 8
+	_ = 8 - unsafe.Offsetof(wlanInterfaceInfoList{}.InterfaceInfo)
 )
 
 // wlanErr turns a Wlan* DWORD return into an error (0 == success).
@@ -280,12 +299,18 @@ func (p *Provider) Scan(ctx context.Context) ([]model.Network, error) {
 	// Force a fresh scan, then give the driver up to scanWait to complete it
 	// before reading the results. (A notification-based early exit is a possible
 	// future refinement; the fixed wait is simpler and within the 4s guarantee.)
+	// A WlanScan failure is non-fatal: we fall through and return whatever the
+	// driver last cached rather than failing the whole ranking — stale beats no
+	// data. The freshness caveat is documented in Capabilities().Notes.
 	if ret, _, _ := procWlanScan.Call(uintptr(h), uintptr(unsafe.Pointer(&iface)), 0, 0, 0); ret == 0 {
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		case <-time.After(scanWait):
 		}
+	}
+	if err := ctx.Err(); err != nil { // bail before the blocking, uncancellable read
+		return nil, err
 	}
 	return bssList(h, iface)
 }
@@ -337,9 +362,17 @@ func (p *Provider) Current(ctx context.Context) (*model.Network, error) {
 		uintptr(opcodeCurrentConnection), 0,
 		uintptr(unsafe.Pointer(&dataSize)),
 		uintptr(unsafe.Pointer(&data)), 0)
-	if err := wlanErr("WlanQueryInterface", ret); err != nil {
-		// Not-connected surfaces as an error from this opcode; treat as disconnected.
-		return nil, nil
+	if ret != 0 {
+		// A disconnected interface surfaces as ERROR_INVALID_STATE from this
+		// opcode — the expected "not connected" case, reported as nil. Any other
+		// failure (bad handle, radio off, out of memory) is a real error we
+		// propagate rather than mislabel as disconnected. (The engine calls
+		// Current best-effort and treats a nil result as disconnected; the error
+		// path matters for `roamr current`, which surfaces it.)
+		if ret == errorInvalidState {
+			return nil, nil
+		}
+		return nil, wlanErr("WlanQueryInterface", ret)
 	}
 	defer freeMemory(unsafe.Pointer(data))
 	if data.State != interfaceStateConnected {

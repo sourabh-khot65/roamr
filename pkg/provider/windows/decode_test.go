@@ -55,7 +55,8 @@ func TestFreqToBandChannel(t *testing.T) {
 		{5955000, model.Band6, 1},
 		{5935000, model.Band6, 2}, // 6GHz ch2 special case
 		{5975000, model.Band6, 5},
-		{900000, model.BandUnknown, 0}, // out of range
+		{900000, model.BandUnknown, 0},  // out of range
+		{2400000, model.BandUnknown, 0}, // below ch1 centre — not a real channel
 	}
 	for _, c := range cases {
 		band, ch := freqToBandChannel(c.khz)

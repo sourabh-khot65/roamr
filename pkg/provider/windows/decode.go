@@ -81,7 +81,7 @@ func signalQualityToRSSI(quality uint32) int {
 func freqToBandChannel(khz uint32) (model.Band, int) {
 	mhz := int(khz / 1000)
 	switch {
-	case mhz >= 2400 && mhz <= 2500:
+	case mhz >= 2412 && mhz <= 2500: // real 2.4GHz centres start at 2412 (ch1)
 		if mhz == 2484 {
 			return model.Band24, 14
 		}

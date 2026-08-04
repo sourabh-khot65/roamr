@@ -57,6 +57,8 @@ netsh is **rejected**, not kept as a fallback: its stale-scan behaviour defeats
   `windows/amd64` and `windows/arm64`; but the syscall marshalling (struct
   offsets, `WlanScan` timing) is **unverified on real hardware**. The provider
   ships as **preview**, the same status as Linux, until confirmed on-device.
-- Adds ~4 s latency to a `Scan` when a fresh `WlanScan` is requested; the
-  provider waits for the scan-complete notification (or times out) before
-  reading the BSS list.
+- Adds up to ~4 s latency to a `Scan`: after `WlanScan` the provider waits a
+  fixed `scanWait` (the driver's 4 s completion guarantee) before reading the
+  BSS list. Registering for the `wlan_notification_acm_scan_complete`
+  notification to return as soon as the scan finishes is deferred as future
+  work; the fixed wait is simpler and stays within the guarantee.
