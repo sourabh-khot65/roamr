@@ -1,0 +1,12 @@
+
+Profiles on interface Wi-Fi:
+
+Group policy profiles (read only)
+---------------------------------
+    <None>
+
+User profiles
+-------------
+    All User Profile     : HomeWiFi
+    All User Profile     : Cafe-Guest
+    All User Profile     : Office-5G

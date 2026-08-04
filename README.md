@@ -17,8 +17,8 @@ them for real-world quality, explains why, and tells you which to use.
 
 **Status:** v0.1.0 is live on macOS (`brew install --cask sourabh-khot65/tap/roamr`).
 The engine, scorer, CLI, and demo are done, and the macOS provider reads live
-WiFi data. Linux is implemented but not yet verified on real hardware (preview),
-and Windows has no provider yet. No Mac? Run with `--demo`.
+WiFi data. Linux and Windows are implemented but not yet verified on real
+hardware (preview). No Mac? Run with `--demo`.
 
 ## Install
 
@@ -106,7 +106,7 @@ sits behind one pluggable seam, described in
 | OS | Provider | Status |
 |---|---|---|
 | macOS | signed CoreWLAN helper via `macwifi` ([ADR-0002](docs/adr/0002-macos-scanning-via-macwifi.md)) | **working** (Apple Silicon, macOS 13+) |
-| Windows | `netsh wlan` | stub |
+| Windows | `netsh wlan` | **implemented** (fixture-tested; pending on-device check) |
 | Linux | `nmcli` (NetworkManager) | **implemented** (fixture-tested; pending on-device check) |
 
 macOS needs Location permission to read WiFi details (granted to the embedded
