@@ -106,7 +106,7 @@ sits behind one pluggable seam, described in
 | OS | Provider | Status |
 |---|---|---|
 | macOS | signed CoreWLAN helper via `macwifi` ([ADR-0002](docs/adr/0002-macos-scanning-via-macwifi.md)) | **working** (Apple Silicon, macOS 13+) |
-| Windows | `netsh wlan` | **implemented** (fixture-tested; pending on-device check) |
+| Windows | native WLAN API (`wlanapi.dll`, [ADR-0004](docs/adr/0004-windows-native-wifi-api.md)) | **implemented** (preview: compiled + logic-tested, pending on-device check) |
 | Linux | `nmcli` (NetworkManager) | **implemented** (fixture-tested; pending on-device check) |
 
 macOS needs Location permission to read WiFi details (granted to the embedded
