@@ -15,10 +15,9 @@ them for real-world quality, explains why, and tells you which to use.
 
 ![roamr ranking saved WiFi networks and explaining why Office-2G, despite 100% signal, ranks last](docs/demo.gif)
 
-**Status:** v0.1.0 is live on macOS (`brew install --cask sourabh-khot65/tap/roamr`).
-The engine, scorer, CLI, and demo are done, and the macOS provider reads live
-WiFi data. Linux and Windows are implemented but not yet verified on real
-hardware (preview). No Mac? Run with `--demo`.
+**Status:** live on macOS (`brew install --cask sourabh-khot65/tap/roamr`), plus a
+companion menu-bar app. Linux and Windows are implemented and in **preview** (see
+[Platforms](#platforms)). No Mac? Try `roamr --demo`.
 
 ## Install
 
@@ -100,6 +99,18 @@ congestion, WiFi standard, and (for the network you're on) live latency. The
 details are in [docs/architecture.md](docs/architecture.md); platform support
 sits behind one pluggable seam, described in
 [docs/adding-a-platform.md](docs/adding-a-platform.md).
+
+## Menu-bar app (macOS)
+
+A companion menu-bar app shows the live ranked list and the "why" as a dropdown —
+quality-coloured scores, signal bars, and an amber cue when a network is durably
+better. It reads `roamr watch --json`, so all the scoring stays in the CLI; like
+the CLI, it only advises and never switches for you.
+
+```sh
+make app          # build macos/Roamr.app (Swift, no Xcode needed)
+make install-app  # build and install it to /Applications
+```
 
 ## Platforms
 
