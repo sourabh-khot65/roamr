@@ -29,7 +29,7 @@ cmd/roamr            entry point (main)
                  ├─ pkg/model    shared types (no deps)
                  └─ pkg/provider PLATFORM SEAM
                       ├─ darwin/  (macwifi signed helper — see ADR-0002)
-                      ├─ windows/ (netsh wlan)
+                      ├─ windows/ (native WLAN API — see ADR-0004)
                       ├─ linux/   (nmcli; iw fallback)
                       └─ mock/    (fixtures)
 ```
