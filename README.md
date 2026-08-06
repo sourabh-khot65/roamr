@@ -16,8 +16,8 @@ them for real-world quality, explains why, and tells you which to use.
 ![roamr ranking saved WiFi networks and explaining why Office-2G, despite 100% signal, ranks last](docs/demo.gif)
 
 **Status:** live on macOS (`brew install --cask sourabh-khot65/tap/roamr`), plus a
-companion menu-bar app. Linux and Windows are implemented and in **preview** (see
-[Platforms](#platforms)). No Mac? Try `roamr --demo`.
+companion menu-bar app. Windows is verified working; Linux is implemented and in
+**preview** (see [Platforms](#platforms)). No Mac? Try `roamr --demo`.
 
 ## Install
 
@@ -117,7 +117,7 @@ make install-app  # build and install it to /Applications
 | OS | Provider | Status |
 |---|---|---|
 | macOS | signed CoreWLAN helper via `macwifi` ([ADR-0002](docs/adr/0002-macos-scanning-via-macwifi.md)) | **working** (Apple Silicon, macOS 13+) |
-| Windows | native WLAN API (`wlanapi.dll`, [ADR-0004](docs/adr/0004-windows-native-wifi-api.md)) | **implemented** (preview: compiled + logic-tested, pending on-device check) |
+| Windows | native WLAN API (`wlanapi.dll`, [ADR-0004](docs/adr/0004-windows-native-wifi-api.md)) | **working** (verified on device; requires Location enabled) |
 | Linux | `nmcli` (NetworkManager) | **implemented** (fixture-tested; pending on-device check) |
 
 macOS needs Location permission to read WiFi details (granted to the embedded

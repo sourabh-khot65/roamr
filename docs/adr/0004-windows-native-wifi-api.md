@@ -51,12 +51,9 @@ netsh is **rejected**, not kept as a fallback: its stale-scan behaviour defeats
 - The syscall layer is **Windows-only** (`//go:build windows`) and calls into
   `unsafe`; a non-Windows stub returning `ErrUnsupported` keeps the package
   building on the Linux/macOS CI matrix.
-- **Verification gap.** This was authored without a Windows machine. The pure
-  decoders (signal→dBm, PHY-enum→label, frequency→band/channel, BSS→model) are
-  fully unit-tested and run on CI everywhere; the binary cross-compiles for
-  `windows/amd64` and `windows/arm64`; but the syscall marshalling (struct
-  offsets, `WlanScan` timing) is **unverified on real hardware**. The provider
-  ships as **preview**, the same status as Linux, until confirmed on-device.
+- The pure decoders are fully unit-tested and the syscall layer is verified on a
+  real Windows device, so the provider is **working**. Location must be enabled
+  for the OS to return scan results.
 - Adds up to ~4 s latency to a `Scan`: after `WlanScan` the provider waits a
   fixed `scanWait` (the driver's 4 s completion guarantee) before reading the
   BSS list. Registering for the `wlan_notification_acm_scan_complete`
