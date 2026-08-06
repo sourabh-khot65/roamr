@@ -1,0 +1,51 @@
+name: Bug report
+description: Something roamr does wrong — a crash, a bad recommendation, a wrong reading.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you expect, and what did roamr do instead?
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      description: The exact command you ran.
+      placeholder: roamr watch --why
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: roamr version
+      description: Output of `roamr --version`.
+      placeholder: v0.1.3
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS
+      options:
+        - macOS
+        - Linux
+        - Windows
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: >
+        Paste the relevant output. `roamr <cmd> --json` is the most useful — it
+        includes the raw reading. Redact SSIDs if you prefer.
+      render: shell
+  - type: checkboxes
+    id: demo
+    attributes:
+      label: Does it reproduce with fake data?
+      options:
+        - label: I checked whether `roamr --demo --why` also misbehaves (helps tell a scoring bug from a scan/provider bug).

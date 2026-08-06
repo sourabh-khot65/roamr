@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest a new command, flag, scoring signal, or platform capability.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do that roamr doesn't help with today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you'd like
+      description: The change you have in mind. Rough is fine.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Roughly where this lives.
+      options:
+        - CLI / commands
+        - Scoring
+        - Platform provider (macOS / Linux / Windows)
+        - Menu-bar app
+        - Distribution / install
+        - Docs
+        - Other
+    validations:
+      required: true

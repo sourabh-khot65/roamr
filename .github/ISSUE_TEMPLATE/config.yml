@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security issue
+    url: https://github.com/sourabh-khot65/roamr/security/policy
+    about: Please report vulnerabilities privately — see the security policy, not a public issue.
+  - name: Question or usage help
+    url: https://github.com/sourabh-khot65/roamr#readme
+    about: Check the README first; open a blank issue if it doesn't cover it.

@@ -1,0 +1,45 @@
+name: Platform verification report
+description: Ran roamr on real hardware for a preview platform? Report results here to help move it to "working".
+labels: ["platform-verification"]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        A provider is **preview** until it's confirmed on real hardware with a
+        WiFi radio (VMs and containers don't count — no radio). These reports are
+        what move a platform to **working**. Thank you.
+  - type: dropdown
+    id: os
+    attributes:
+      label: Platform
+      options:
+        - Linux (nmcli)
+        - Windows (native WLAN API)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Hardware / OS version
+      description: e.g. "ThinkPad X1, Ubuntu 24.04, Intel AX211" — real machine, not a VM.
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: Results
+      description: >
+        Paste output of `roamr list`, `roamr --why`, and `roamr current --why`.
+        Did the SSIDs and scores match reality? Did `watch` run without crashing?
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: raw
+    attributes:
+      label: Raw comparison (optional)
+      description: >
+        Output of the OS's own scan for cross-checking — Linux `nmcli -f SSID,SIGNAL,FREQ,CHAN dev wifi list`,
+        Windows `netsh wlan show networks mode=bssid`.
+      render: shell
