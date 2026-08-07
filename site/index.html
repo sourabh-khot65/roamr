@@ -40,6 +40,16 @@
   :root{
     --bg:#0b0e13; --fg:#c9d1d9; --dim:#6e7681; --hair:#1b212b;
     --amber:#e0913c; --green:#7ee787; --good:#3fb950; --ok:#d29922; --poor:#f85149; --blue:#58a6ff;
+    --inset:#11151c; --inset-hover:#171c24;
+  }
+  /* Follow the visitor's system theme. The palette flips to a paper-light
+     man page while keeping the same colour roles. */
+  @media (prefers-color-scheme: light){
+    :root{
+      --bg:#fbfaf7; --fg:#24292f; --dim:#6e7781; --hair:#e4ded2;
+      --amber:#b3671a; --green:#1a7f37; --good:#1a7f37; --ok:#9a6700; --poor:#cf222e; --blue:#0969da;
+      --inset:#f2efe8; --inset-hover:#eae5db;
+    }
   }
   *{box-sizing:border-box;}
   html,body{margin:0;background:var(--bg);}
@@ -71,13 +81,27 @@
   .body p{margin:0 0 12px;}
   .muted{color:var(--dim);}
 
-  .cmdline{display:flex; align-items:center; gap:0; background:#11151c; border:1px solid var(--hair);
-           border-radius:4px; max-width:520px; margin:6px 0 4px; overflow:hidden;}
-  .cmdline code{flex:1; padding:9px 12px; white-space:nowrap; overflow-x:auto; color:var(--fg);}
+  .cmdline{display:flex; align-items:stretch; gap:0; background:var(--inset); border:1px solid var(--hair);
+           border-radius:4px; max-width:560px; margin:6px 0 4px; overflow:hidden;}
+  .cmd-lines{flex:1; padding:9px 12px; overflow-x:auto; display:flex; flex-direction:column; gap:2px;}
+  .cmd-lines .cl{white-space:nowrap; color:var(--fg);}
   .cmdline .p{color:var(--dim);}
   .cmdline button{border:0; border-left:1px solid var(--hair); background:transparent; color:var(--dim);
                   padding:9px 12px; cursor:pointer; font:inherit;}
-  .cmdline button:hover{color:var(--fg); background:#171c24;}
+  .cmdline button:hover{color:var(--fg); background:var(--inset-hover);}
+
+  /* OS install tabs */
+  .os-tabs{display:flex; gap:4px; margin:6px 0 6px;}
+  .os-tab{border:1px solid var(--hair); background:var(--inset); color:var(--dim); padding:5px 13px;
+          cursor:pointer; font:inherit; font-size:13px; border-radius:4px;}
+  .os-tab:hover{color:var(--fg);}
+  .os-tab[aria-selected="true"]{color:var(--bg); background:var(--amber); border-color:var(--amber);}
+  .install-note{padding-left:2px; margin:2px 0 0; font-size:12.5px;}
+
+  /* menu-bar dropdown mock */
+  .mock{margin:6px 0 0 24px; max-width:440px; background:var(--inset); border:1px solid var(--hair);
+        border-radius:6px; padding:10px 14px; overflow-x:auto;}
+  .mock .divider{color:var(--hair);}
 
   /* example output */
   .out{padding-left:24px;}
@@ -142,10 +166,16 @@
 
   <section class="man">
     <h2>SYNOPSIS</h2>
-    <div class="cmdline">
-      <code><span class="p">$</span> brew install --cask sourabh-khot65/tap/roamr</code>
-      <button onclick="navigator.clipboard.writeText('brew install --cask sourabh-khot65/tap/roamr').then(()=>{this.textContent='ok';setTimeout(()=>this.textContent='copy',1200)})">copy</button>
+    <div class="os-tabs" role="tablist" aria-label="Install by OS">
+      <button class="os-tab" role="tab" data-os="mac">macOS</button>
+      <button class="os-tab" role="tab" data-os="win">Windows</button>
+      <button class="os-tab" role="tab" data-os="linux">Linux</button>
     </div>
+    <div class="cmdline">
+      <div class="cmd-lines" id="install-lines"></div>
+      <button id="install-copy" aria-label="Copy install command">copy</button>
+    </div>
+    <p class="muted install-note" id="install-note"></p>
     <div class="body"><p class="muted">roamr [--why] [--json] [--demo] &nbsp; roamr &lt;current | list | watch&gt;</p></div>
   </section>
 
@@ -180,6 +210,26 @@
   </section>
 
   <section class="man">
+    <h2>MENU BAR (macOS)</h2>
+    <div class="body">
+      <p>Prefer not to live in the terminal? A companion menu-bar app keeps the live
+         ranked list and the "why" one click away — quality-coloured scores, signal
+         bars, and an amber cue when a network is durably better.</p>
+    </div>
+<pre class="mock out"><span class="head">◔ roamr</span>  <span class="reason">▾   — sits in your macOS menu bar</span>
+<span class="divider">──────────────────────────────────</span>
+<span class="head">→ Switch to Office-6E</span>
+  Office-6E   ▀▀▀▀▁   <span class="g">95</span>
+  Office-5G   ▀▀▀▀▀   <span class="g">93</span>
+<span class="cur">▸</span> Office-2G   ▀▀▀▀▀   <span class="r">69</span>   <span class="reason">you're here</span></pre>
+    <div class="body">
+      <p class="muted">It reads <span style="color:var(--fg)">roamr watch --json</span>, so all the
+         scoring stays in the CLI; like the CLI, it only advises and never switches for you.
+         Built with <span style="color:var(--fg)">make app</span> (Swift, no Xcode required).</p>
+    </div>
+  </section>
+
+  <section class="man">
     <h2>COMMANDS</h2>
 <pre class="out">roamr           <span class="reason">recommend the best saved network here (default)</span>
 roamr current   <span class="reason">diagnose the network you're on (latency/jitter)</span>
@@ -195,18 +245,6 @@ roamr speedtest <span class="reason">measure real download throughput of the cur
 <pre class="out">macOS      <span class="reason">signed CoreWLAN helper (macwifi)</span>    <span class="st-working">working</span>
 linux      <span class="reason">nmcli (NetworkManager)</span>              <span class="st-preview">preview</span>
 windows    <span class="reason">native WLAN API (wlanapi)</span>           <span class="st-working">working</span></pre>
-  </section>
-
-  <section class="man">
-    <h2>MENU BAR (macOS)</h2>
-    <div class="body">
-      <p>A companion menu-bar app puts the live ranked list and the "why" one click
-         away — quality-coloured scores, signal bars, and an amber cue when a network
-         is durably better. It reads <span style="color:var(--fg)">roamr watch --json</span>,
-         so all the scoring stays in the CLI; like the CLI, it only advises and never
-         switches for you. Built with <span style="color:var(--fg)">make app</span>
-         (Swift, no Xcode required).</p>
-    </div>
   </section>
 
   <section class="man">
@@ -228,12 +266,50 @@ windows    <span class="reason">native WLAN API (wlanapi)</span>           <span
     </div>
   </section>
 
-  <div class="strip" style="margin-top:28px"><span>roamr 0.1.2</span><span id="mandate">2026-08</span><span>ROAMR(1)</span></div>
+  <div class="strip" style="margin-top:28px"><span>roamr 0.1.3</span><span id="mandate">2026-08</span><span>ROAMR(1)</span></div>
 
 </div>
 <script>
   // Man pages show the date they were rendered — keep it current (YYYY-MM).
   document.getElementById('mandate').textContent = new Date().toISOString().slice(0, 7);
+
+  // Install command adapts to the visitor's OS; the tabs let them switch.
+  const INSTALL = {
+    mac:   { note:'Homebrew cask — clean install, no Gatekeeper prompt.',
+             lines:['brew install --cask sourabh-khot65/tap/roamr'] },
+    win:   { note:'Scoop — add the bucket, then install. Or grab a binary from Releases.',
+             lines:['scoop bucket add roamr https://github.com/sourabh-khot65/scoop-bucket','scoop install roamr'] },
+    linux: { note:'Go 1.26+ — or grab a binary from Releases.',
+             lines:['go install github.com/sourabh-khot65/roamr/cmd/roamr@latest'] },
+  };
+  const linesEl = document.getElementById('install-lines');
+  const noteEl  = document.getElementById('install-note');
+  const copyEl  = document.getElementById('install-copy');
+  const tabs    = Array.from(document.querySelectorAll('.os-tab'));
+  let current = 'mac';
+
+  function escapeHtml(s){ return s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+  function render(os){
+    current = os;
+    const it = INSTALL[os];
+    linesEl.innerHTML = it.lines.map(l => '<span class="cl"><span class="p">$</span> ' + escapeHtml(l) + '</span>').join('');
+    noteEl.textContent = it.note;
+    tabs.forEach(t => t.setAttribute('aria-selected', String(t.dataset.os === os)));
+  }
+  tabs.forEach(t => t.addEventListener('click', () => render(t.dataset.os)));
+  copyEl.addEventListener('click', () => {
+    navigator.clipboard.writeText(INSTALL[current].lines.join('\n')).then(() => {
+      copyEl.textContent = 'ok'; setTimeout(() => copyEl.textContent = 'copy', 1200);
+    });
+  });
+
+  function detectOS(){
+    const p = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || '').toLowerCase();
+    if (p.includes('win')) return 'win';
+    if (p.includes('linux') || p.includes('x11') || p.includes('android')) return 'linux';
+    return 'mac';
+  }
+  render(detectOS());
 </script>
 </body>
 </html>
