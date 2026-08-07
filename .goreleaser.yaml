@@ -53,11 +53,23 @@ homebrew_casks:
       name: homebrew-tap
       token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
 
-# Windows distribution (Scoop) stays disabled until the netsh provider is real —
-# shipping an install path to a stub that errors on every command is worse than
-# offering none. Enable alongside the Windows provider.
-# scoops:
-#   - repository: { owner: sourabh-khot65, name: scoop-bucket }
+# Windows distribution: a Scoop manifest pushed to the bucket repo on each
+# release, mirroring the Homebrew cask above. Windows users install with:
+#   scoop bucket add roamr https://github.com/sourabh-khot65/scoop-bucket
+#   scoop install roamr
+# The manifest covers both amd64 and arm64 (GoReleaser fills the architecture
+# map from the windows archives). Prerequisite: create sourabh-khot65/scoop-bucket
+# and a PAT with contents:write on it, stored as the SCOOP_BUCKET_TOKEN secret.
+scoops:
+  - name: roamr
+    repository:
+      owner: sourabh-khot65
+      name: scoop-bucket
+      token: "{{ .Env.SCOOP_BUCKET_TOKEN }}"
+    directory: bucket
+    homepage: "https://github.com/sourabh-khot65/roamr"
+    description: "Find the best WiFi network for where you are — instantly, without dropping your connection"
+    license: MIT
 
 release:
   draft: true
