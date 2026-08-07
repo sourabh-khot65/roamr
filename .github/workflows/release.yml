@@ -34,3 +34,8 @@ jobs:
           # Until that secret exists, the release job fails at the tap-push step
           # (the archives and GitHub Release are already created by then).
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          # Same story for the Scoop bucket: the `scoops:` block pushes the
+          # manifest to sourabh-khot65/scoop-bucket, which GITHUB_TOKEN cannot
+          # write. Create a fine-grained PAT with contents:write on that repo and
+          # store it as SCOOP_BUCKET_TOKEN.
+          SCOOP_BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}

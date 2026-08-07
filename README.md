@@ -29,6 +29,13 @@ browser download would trigger:
 brew install --cask sourabh-khot65/tap/roamr
 ```
 
+**Windows.** Install with [Scoop](https://scoop.sh):
+
+```powershell
+scoop bucket add roamr https://github.com/sourabh-khot65/scoop-bucket
+scoop install roamr
+```
+
 **Any platform.** Download a binary from the [latest release](https://github.com/sourabh-khot65/roamr/releases/latest),
 or build from source with Go 1.26+:
 
