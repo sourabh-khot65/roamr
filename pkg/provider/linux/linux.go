@@ -16,6 +16,9 @@ package linux
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"os/exec"
 
 	"github.com/sourabh-khot65/roamr/pkg/model"
 	"github.com/sourabh-khot65/roamr/pkg/provider/internal/sys"
@@ -33,7 +36,7 @@ func newWithRunner(r sys.Runner) *Provider { return &Provider{run: r} }
 func (p *Provider) Scan(ctx context.Context) ([]model.Network, error) {
 	out, err := p.run.Run(ctx, "nmcli", "-t", "-f", "ACTIVE,SSID,BSSID,SIGNAL,FREQ,CHAN,SECURITY", "dev", "wifi", "list")
 	if err != nil {
-		return nil, err
+		return nil, networkManagerError(err)
 	}
 	return parseWifiList(string(out)), nil
 }
@@ -41,9 +44,16 @@ func (p *Provider) Scan(ctx context.Context) ([]model.Network, error) {
 func (p *Provider) KnownNetworks(ctx context.Context) ([]model.SavedNetwork, error) {
 	out, err := p.run.Run(ctx, "nmcli", "-t", "-f", "NAME,TYPE", "con", "show")
 	if err != nil {
-		return nil, err
+		return nil, networkManagerError(err)
 	}
 	return parseConnections(string(out)), nil
+}
+
+func networkManagerError(err error) error {
+	if errors.Is(err, exec.ErrNotFound) {
+		return fmt.Errorf("roamr needs NetworkManager to read WiFi on Linux; it doesn't appear to be installed. Want to try roamr without any hardware? Run `roamr --demo`: %w", err)
+	}
+	return err
 }
 
 func (p *Provider) Current(ctx context.Context) (*model.Network, error) {

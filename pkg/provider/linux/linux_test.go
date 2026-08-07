@@ -3,6 +3,7 @@ package linux
 import (
 	"context"
 	"fmt"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -89,6 +90,23 @@ func TestScanRunsNmcliAndParses(t *testing.T) {
 	}
 	if len(nets) != 1 || nets[0].SSID != "HomeWiFi" {
 		t.Fatalf("Scan returned %+v, want one HomeWiFi network", nets)
+	}
+}
+
+func TestScanReportsMissingNetworkManager(t *testing.T) {
+	p := newWithRunner(fakeRunner{fn: func(name string, args []string) ([]byte, error) {
+		return nil, exec.ErrNotFound
+	}})
+
+	_, err := p.Scan(context.Background())
+	if err == nil {
+		t.Fatal("Scan returned nil error when nmcli was unavailable")
+	}
+	if !strings.Contains(err.Error(), "roamr needs NetworkManager to read WiFi on Linux") {
+		t.Fatalf("error = %q, want a NetworkManager guidance message", err)
+	}
+	if !strings.Contains(err.Error(), "roamr --demo") {
+		t.Fatalf("error = %q, want the demo hint", err)
 	}
 }
 
@@ -193,4 +211,3 @@ func TestCurrentNilWhenDisconnected(t *testing.T) {
 		t.Fatalf("Current = %+v, want nil when not connected", cur)
 	}
 }
-
