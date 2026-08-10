@@ -50,6 +50,32 @@ func Table(w io.Writer, rec *model.Recommendation, showWhy bool) {
 	}
 }
 
+// Recommended returns the SSID roamr advises using and whether one exists. It
+// mirrors the headline Table prints: stay on the current network unless a switch
+// is warranted, otherwise the best-scoring network. Kept in one place so Quiet
+// and Table never disagree about which network is "the recommendation".
+func Recommended(rec *model.Recommendation) (string, bool) {
+	if rec == nil || len(rec.Networks) == 0 {
+		return "", false
+	}
+	if rec.Current != nil && !rec.ShouldSwitch {
+		return rec.Current.Network.SSID, true
+	}
+	if rec.Best != nil {
+		return rec.Best.Network.SSID, true
+	}
+	return "", false
+}
+
+// Quiet prints only the recommended network's SSID on its own line — no headline,
+// table or explanation — so `roamr -q` can be piped in scripts. When there is no
+// recommendation (no known networks in range) it prints nothing.
+func Quiet(w io.Writer, rec *model.Recommendation) {
+	if ssid, ok := Recommended(rec); ok {
+		fmt.Fprintln(w, ssid)
+	}
+}
+
 // truncate shortens s to at most n runes, using a trailing ellipsis. Width is
 // counted in runes so multibyte SSIDs do not break column alignment.
 func truncate(s string, n int) string {
