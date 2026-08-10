@@ -77,6 +77,30 @@ You're on Office-2G (the ▸) with 100% signal, but roamr ranks it last, 2.4 GHz
 on old WiFi 4, and points you to Office-6E instead. That gap between "full bars"
 and "actually good" is the whole point of roamr.
 
+## Usage
+
+Run `roamr` with no arguments to get a recommendation for the best known
+network where you are. No WiFi hardware handy? Add `--demo` to any command to
+use built-in sample data.
+
+```sh
+roamr                 # recommend the best network (default)
+roamr --demo --why    # try it with built-in demo data, explained
+roamr current         # diagnose the network you're on now
+roamr watch           # sample continuously; suggest durable switches
+roamr speedtest       # measure real download speed
+```
+
+To run from a source checkout instead of an installed binary, use
+`go run ./cmd/roamr` in place of `roamr`:
+
+```sh
+go run ./cmd/roamr --demo --why
+```
+
+See all commands and flags with `roamr --help`; print the version with
+`roamr --version`.
+
 ## Commands
 
 | Command | Does |
