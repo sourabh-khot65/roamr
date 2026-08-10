@@ -31,6 +31,7 @@ Usage:
 Flags:
   --why         explain the reasons behind each score
   --json        machine-readable output
+  --quiet, -q   print only the recommended network name (for scripts)
   --demo        use built-in demo data (no WiFi hardware needed)
   --interval D  (watch) sample period, e.g. 10s (default 5s)
   --version     print the roamr version
@@ -61,7 +62,7 @@ func Run(args []string, version string) int {
 }
 
 type commonFlags struct {
-	why, json, demo bool
+	why, json, demo, quiet bool
 }
 
 func parseCommon(name string, args []string) (commonFlags, []string) {
@@ -70,6 +71,9 @@ func parseCommon(name string, args []string) (commonFlags, []string) {
 	fs.BoolVar(&f.why, "why", false, "explain each score")
 	fs.BoolVar(&f.json, "json", false, "machine-readable output")
 	fs.BoolVar(&f.demo, "demo", false, "use built-in demo data")
+	// --quiet/-q bind the same var so both spellings work (stdlib shorthand idiom).
+	fs.BoolVar(&f.quiet, "quiet", false, "print only the recommended network name")
+	fs.BoolVar(&f.quiet, "q", false, "print only the recommended network name (shorthand)")
 	_ = fs.Parse(args)
 	return f, fs.Args()
 }
@@ -91,6 +95,10 @@ func cmdRecommend(args []string) int {
 	}
 	if f.json {
 		_ = render.JSON(os.Stdout, rec)
+		return 0
+	}
+	if f.quiet {
+		render.Quiet(os.Stdout, rec)
 		return 0
 	}
 	render.Table(os.Stdout, rec, f.why)
